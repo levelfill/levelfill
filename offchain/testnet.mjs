@@ -117,13 +117,21 @@ export async function startTestnet({ dataDir, refFor, log = () => {} }) {
       return run(async () => {
         await stock(); await tick();
         const t = taker.toLowerCase(), raw = async (who, depth) => JSON.parse(toJson(await maker.quote({ side: ASK, size, taker: who, tier: String(depth) })));
-        const q2 = await second.accept(await raw(bot.account.address, 40), ASK, size), { receipt } = await second.fill(q2);
+        // only a wallet that already allowed USDG on chain gets a quote: a quote makes the second buyer spend our gas
+        const allowed = await pc.readContract({ address: st.usdg, abi: erc20Abi, functionName: "allowance", args: [taker, st.book] });
+        if (allowed < 1_000n * USD) throw Object.assign(new Error("Allow the contract to take USDG first, then press again."), { status: 400 });
+        // the second buyer buys once a minute, and every visitor in that minute shares it
+        const now = Math.floor((await book.now()) / SLOT); let p = st.pending.find((x) => x.slot === now);
+        if (!p?.other) {
+          const q2 = await second.accept(await raw(bot.account.address, 40), ASK, size), { receipt } = await second.fill(q2); second.store.data = { quotes: {}, fills: {} };
+          if (!p) { p = { slot: Number(q2.slot), takers: [] }; st.pending.push(p); }
+          p.other = { name: "Buyer 2", depth: 40, paid: q2.price.toString(), shares: Number(size / E18), tx: receipt.transactionHash };
+        }
         const quote = await raw(taker, 10), slot = Number(quote.slot);
-        if (Number(q2.slot) !== slot) throw new Error("The minute turned while we set it up. Press again.");
-        const p = st.pending.find((x) => x.slot === slot) ?? (st.pending.push({ slot, takers: [] }), st.pending.at(-1));
+        if (p.slot !== slot) throw new Error("The minute turned while we set it up. Press again.");
         for (const who of [bot.account.address.toLowerCase(), t]) if (!p.takers.includes(who)) p.takers.push(who);
-        save(); second.store.data = { quotes: {}, fills: {} };
-        return { quote, slot, ends: (slot + 1) * SLOT, refundAt: (slot + 1) * SLOT + WINDOW + 25, others: [{ name: "Buyer 2", depth: 40, paid: q2.price.toString(), tx: receipt.transactionHash }] };
+        save();
+        return { quote, slot, ends: (slot + 1) * SLOT, refundAt: (slot + 1) * SLOT + WINDOW + 25, others: [p.other] };
       });
     },
 

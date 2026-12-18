@@ -60,14 +60,14 @@ async function buyWith(provider) {
     at = "approve"; step("approve", "now", "Sign in your wallet.");
     step("approve", "done", (await w.allow(5_000n * 1_000_000n)) ? "Allowed." : "Already allowed earlier.");
     at = "quote"; step("quote", "now", "Up to 40 seconds: the purchase needs most of a minute, so we start at the top of one. Another buyer, run by us, buys first.");
-    const t = await call("/api/testnet/quote", { taker: w.me, shares }), q = await w.check(t.quote, size), other = t.others[0];
-    step("quote", "done", [`${usd(q.price)} for ${n}. Proof, price and signature check out on the chain. ${other.name} paid `, txLink(other.tx, usd(other.paid)), " in the same minute."]);
+    const t = await call("/api/testnet/quote", { taker: w.me, shares }), q = await w.check(t.quote, size), other = t.others[0], each = BigInt(other.paid) / BigInt(other.shares), mine = q.price / BigInt(shares);
+    step("quote", "done", [`${usd(mine)} a share. Proof, price and signature check out on the chain. ${other.name} paid `, txLink(other.tx, `${usd(each)} a share`), " in the same minute."]);
     at = "fill"; step("fill", "now", `Sign in your wallet before ${clock(t.ends)}.`);
     const tx = await w.buy(q, () => {}); bought = true; track("tn_done");
     step("fill", "done", ["You paid ", txLink(tx, usd(q.price)), "."]);
     at = "refund"; step("refund", "now", `Due around ${clock(t.refundAt)}. You can close this page: the contract sends it to your wallet either way.`);
-    say(BigInt(other.paid) < q.price ? `The contract will send you about ${usd(q.price - BigInt(other.paid))} around ${clock(t.refundAt)}.` : "You got the best price this minute.",
-      [`You paid ${usd(q.price)}; ${other.name} paid ${usd(other.paid)} for the same ${n} from the same dealer. When the minute closes, everyone ends at the best price.`]);
+    say(each < mine ? `The contract will send you about ${usd((mine - each) * BigInt(shares))} around ${clock(t.refundAt)}.` : "You got the best price this minute.",
+      [`You paid ${usd(mine)} a share; ${other.name} paid ${usd(each)} a share from the same dealer, in the same minute. When the minute closes, everyone ends at the best price.`]);
     for (;;) { // waits for the refund, if the page stays open
       await pause(15_000); const s = await mine(w.me), paid = s?.paid.find((p) => p.slot === t.slot);
       if (paid) { step("refund", "done", ["Sent: ", txLink(paid.tx, usd(paid.refund)), "."]); say(`The contract sent you ${usd(paid.refund)}.`, [`You paid ${usd(q.price)} and end at ${usd(q.price - BigInt(paid.refund))}, the best price anyone got that minute. `, txLink(paid.tx, "See the refund")]); break; }
