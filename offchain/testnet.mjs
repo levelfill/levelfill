@@ -33,7 +33,14 @@ export async function startTestnet({ dataDir, refFor, log = () => {} }) {
   const BUDGET = { fills: 150, gifts: 40, mints: 300 }, RESERVE = parseEther("0.002"); // the reserve pays for closing minutes and refunds
   const today = () => { const n = Math.floor(Date.now() / DAY); if (st.day.n !== n) st.day = { n, fills: 0, gifts: 0, mints: 0, ips: {} }; st.day.ips ??= {}; return st.day; };
   const fail = (message, status) => Object.assign(new Error(message), { status, public: true }); // public: safe to show the visitor
-  const ipKey = (ip) => (ip?.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip ?? "?"); // one IPv6 /64 counts as one connection
+  // One IPv6 /64 counts as one connection. The address is expanded first, so "a::1" and "a:0:0:0::1" land on the same key.
+  const ipKey = (ip = "?") => {
+    const v4 = ip.match(/(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/); if (v4 && (!ip.includes(":") || /^::ffff:/i.test(ip))) return v4[1];
+    if (!ip.includes(":")) return ip;
+    const [head, tail = ""] = ip.toLowerCase().split("%")[0].split("::"), a = head ? head.split(":") : [], b = ip.includes("::") && tail ? tail.split(":") : [];
+    const full = ip.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+    return full.slice(0, 4).map((h) => (parseInt(h, 16) || 0).toString(16)).join(":") + "::/64";
+  };
 
   const chain = defineChain({ id: CHAIN_ID, name: "Robinhood Chain Testnet", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } });
   const base = { chain, transport: http(RPC, { retryCount: 2, timeout: 20_000 }), pollingInterval: 400 };
@@ -119,11 +126,12 @@ export async function startTestnet({ dataDir, refFor, log = () => {} }) {
   return {
     info: () => ({ ...state, chainId: CHAIN_ID, name: "Robinhood Chain Testnet", rpc: RPC, explorer: EXPLORER, book: st.book, base: st.base, usdg: st.usdg, maker: me, abi: tradeAbi, windowSeconds: WINDOW }),
 
-    /** Test ether for gas and $10,000 of play USDG, each once a day per wallet, within daily budgets. */
+    /** Test ether for gas and $10,000 of play USDG, each once a day per wallet, within daily budgets.
+     * Limits are checked and reserved in one synchronous step after the reads, so requests sent together cannot all pass. */
     async fund(taker, ip) {
-      const t = taker.toLowerCase(), d = today(), key = ipKey(ip);
+      const t = taker.toLowerCase(), key = ipKey(ip);
       const [eth, usdg] = await Promise.all([pc.getBalance({ address: taker }), balanceOf(st.usdg, taker)]);
-      const needGas = eth < LOW, needUsdg = usdg < 2_000n * USD && !st.minted[t];
+      const d = today(), needGas = eth < LOW, needUsdg = usdg < 2_000n * USD && !st.minted[t];
       if (!needGas && !needUsdg) return { gas: null, usdg: null };
       if ((d.ips[key] ?? 0) >= 5) throw fail("This connection already set up five wallets today. Use one of those, or come back tomorrow.", 429);
       if (needGas) {
@@ -131,13 +139,22 @@ export async function startTestnet({ dataDir, refFor, log = () => {} }) {
         if (d.gifts >= BUDGET.gifts) throw fail("Today's free test gas is all given out. Get test ETH from the Robinhood Chain faucet and press again.", 503);
       }
       if (needUsdg && d.mints >= BUDGET.mints) throw fail("Today's free test USDG is all given out. Come back tomorrow.", 503);
-      return run(async () => {
-        if ((await pc.getBalance({ address: me })) < RESERVE + (needGas ? GIFT : 0n)) throw fail("Our test gas is low right now. Try again later.", 503);
-        const out = { gas: null, usdg: null }; d.ips[key] = (d.ips[key] ?? 0) + 1;
-        if (needGas) { out.gas = (await pc.waitForTransactionReceipt({ hash: await server.sendTransaction({ to: taker, value: GIFT }) })).transactionHash; st.funded[t] = Date.now(); d.gifts++; }
-        if (needUsdg) { out.usdg = (await mint(st.usdg, taker, 10_000n * USD)).receipt.transactionHash; st.minted[t] = Date.now(); d.mints++; }
-        save(); return out;
-      });
+      // reserve now, before any await; give the reservation back if nothing was sent
+      d.ips[key] = (d.ips[key] ?? 0) + 1; if (needGas) { st.funded[t] = Date.now(); d.gifts++; } if (needUsdg) { st.minted[t] = Date.now(); d.mints++; }
+      const out = { gas: null, usdg: null };
+      try {
+        return await run(async () => {
+          if ((await pc.getBalance({ address: me })) < RESERVE + (needGas ? GIFT : 0n)) throw fail("Our test gas is low right now. Try again later.", 503);
+          if (needGas) out.gas = (await pc.waitForTransactionReceipt({ hash: await server.sendTransaction({ to: taker, value: GIFT }) })).transactionHash;
+          if (needUsdg) out.usdg = (await mint(st.usdg, taker, 10_000n * USD)).receipt.transactionHash;
+          save(); return out;
+        });
+      } catch (e) {
+        if (needGas && !out.gas) { delete st.funded[t]; d.gifts--; }
+        if (needUsdg && !out.usdg) { delete st.minted[t]; d.mints--; }
+        if (!out.gas && !out.usdg) d.ips[key]--;
+        save(); throw e;
+      }
     },
 
     /** Waits for a fresh minute, has the second buyer buy deeper (once a minute), then quotes the visitor for the same minute.
@@ -146,10 +163,10 @@ export async function startTestnet({ dataDir, refFor, log = () => {} }) {
       const t = taker.toLowerCase(), size = BigInt(shares) * E18, minute = Math.floor(Date.now() / 60_000);
       if (inflight >= 2) throw fail("Two people are buying right now. Press again in a minute.", 503);
       if (lastQuote.get(t) === minute) throw fail("One purchase a minute per wallet. Press again in a minute.", 429);
-      const allowed = await pc.readContract({ address: st.usdg, abi: erc20Abi, functionName: "allowance", args: [taker, st.book] });
-      if (allowed < 1_000n * USD) throw fail("Allow the contract to take USDG first, then press again.", 400);
-      inflight++; lastQuote.set(t, minute); if (lastQuote.size > 5_000) lastQuote.clear();
+      inflight++; lastQuote.set(t, minute); if (lastQuote.size > 5_000) lastQuote.clear(); // taken before any await, so requests sent together cannot all pass
       try {
+        const allowed = await pc.readContract({ address: st.usdg, abi: erc20Abi, functionName: "allowance", args: [taker, st.book] }).catch(() => 0n);
+        if (allowed < 1_000n * USD) { lastQuote.delete(t); throw fail("Allow the contract to take USDG first, then press again.", 400); }
         const sec = Math.floor(Date.now() / 1000) % SLOT;
         if (sec > 20) await sleep((SLOT - sec + 2) * 1000); // gives the visitor most of a minute to sign
         return await run(async () => {
