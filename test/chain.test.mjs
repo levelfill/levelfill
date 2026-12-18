@@ -1,0 +1,7 @@
+import test from "node:test"; import assert from "node:assert/strict";
+import { K, ASK, BID, buildDay, seedOf, preimage, tipOf, hashN, hex, verifyQuote } from "../offchain/chain.mjs";
+const master = new Uint8Array(32).fill(9), day = buildDay(master, 20501, { spreadAskBps: 40, spreadBidBps: 45, tickBps: 1, capAsk: 10n ** 20n, capBid: 10n ** 20n });
+const q = (minute, side, depth) => ({ root: day.root, leaf: day.leaves[minute], proof: day.proof(minute), side, depth, preimage: hex(preimage(seedOf(master, 20501, minute, side), depth)) });
+test("every depth leads to the tip, and down to every shallower depth", () => { const s = seedOf(master, 20501, 3, ASK), tip = hex(tipOf(s)); for (let d = 0; d <= K; d++) { assert.equal(hex(hashN(preimage(s, d), d)), tip); if (d) assert.equal(hex(hashN(preimage(s, d), 1)), hex(preimage(s, d - 1))); } });
+test("real quotes pass, altered ones fail", () => { for (const m of [0, 1, 719, 1439]) for (const side of [ASK, BID]) { const a = q(m, side, 12); assert.ok(verifyQuote(a)); assert.ok(!verifyQuote({ ...a, depth: 13 })); assert.ok(!verifyQuote({ ...a, side: 1 - side })); assert.ok(!verifyQuote({ ...a, leaf: { ...a.leaf, spreadAskBps: 1 } })); assert.ok(!verifyQuote({ ...a, proof: day.proof((m + 1) % 1440) })); } });
+test("bad input is refused", () => { const s = seedOf(master, 1, 1, 0); assert.throws(() => preimage(s, 65)); assert.throws(() => preimage(s, -1)); assert.throws(() => seedOf(new Uint8Array(5), 1, 1, 0)); });

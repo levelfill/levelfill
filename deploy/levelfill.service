@@ -1,0 +1,23 @@
+[Unit]
+Description=Levelfill (same minute, same best price: demo on a private test chain)
+After=network-online.target
+
+[Service]
+User=levelfill
+Group=levelfill
+WorkingDirectory=/opt/levelfill
+Environment=NODE_ENV=production PORT=5495 HOME=/var/lib/levelfill
+EnvironmentFile=-/opt/levelfill/.env
+ExecStart=/usr/bin/node server.mjs
+Restart=always
+RestartSec=3
+MemoryMax=448M
+CPUQuota=60%
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/levelfill
+
+[Install]
+WantedBy=multi-user.target

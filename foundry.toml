@@ -1,0 +1,19 @@
+[profile.default]
+src = "contracts"
+test = "test"
+out = "out"
+libs = ["lib", "node_modules"]
+remappings = ["@openzeppelin/=node_modules/@openzeppelin/", "forge-std/=lib/forge-std/src/"]
+solc = "0.8.30"
+optimizer = true
+optimizer_runs = 20000
+via_ir = true
+fs_permissions = [{ access = "read", path = "./vectors" }]
+
+[fuzz]
+runs = 1000
+
+[invariant]
+runs = 200
+depth = 500
+fail_on_revert = true

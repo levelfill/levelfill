@@ -1,0 +1,35 @@
+# Security
+
+Levelfill is an unaudited prototype. Do not put real money in these contracts.
+
+## Reporting a problem
+
+Please do not open a public issue for a vulnerability. Contact address: to be added once the project has its domain.
+
+Include the contract or file, the steps, and what an attacker gains. A failing Foundry test is the most useful form.
+
+## Known limits
+
+These are by design, not bugs:
+
+- The owner chooses which addresses may deal, one per dealer. The contract cannot tell if a dealer runs a second address the owner allowed by mistake.
+- Discounts paid outside the contract are invisible to it.
+- A deep quote that is never filled and never reported creates no rebate.
+- Reports in the first minute after a slot closes earn no bounty (`GRACE`), so a taker cannot fill shallow and report their own quote for a bonus.
+
+## Fixed after internal review (17 Dec 2026)
+
+Each has a `test_review_*` test in `test/Book.t.sol`.
+
+1. Second dealer address: dealing now needs the owner's allowlist.
+2. Quotes not bound to size: the maker signs taker, size, minute, side, depth and nonce, one use only.
+3. Stale reference prices: refs can be posted at most `LEAD` (2 minutes) before their minute.
+4. Dealer claiming a bounty on its own hidden quote: half of each fine goes to the takers, so self-reporting still loses money.
+5. Rebate tied to the sender: stock and rebate go to the named `taker`.
+
+An external audit is still needed before mainnet.
+
+## Fixed in the site (18 Dec 2026)
+
+6. The page's `/rpc` lets visitors' wallets send transactions to the test chain, and the play tokens were the test suite's `MockToken`, which has an open `pause()`. Anyone could have frozen every transfer. The site now deploys `contracts/PlayToken.sol`, which has no pause.
+7. A wallet purchase holds the test chain's clock until the buyer signs. One visitor could hold it for several sessions in a row; now each wallet and each visitor has at most one open minute, held for at most 2 minutes.

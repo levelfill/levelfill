@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evenfill: same minute, same best price for stock tokens</title>
+<meta name="description" content="A trading contract for stock tokens. If the dealer lets anyone pay less in the same minute, everyone else gets the difference back. Try it with play money, no wallet needed.">
+<meta name="theme-color" content="#cfdfc9">
+<meta property="og:title" content="Same minute, same best price">
+<meta property="og:description" content="If the dealer lets anyone pay less, everyone else that minute gets the difference back.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg?v=8" type="image/svg+xml">
+<link rel="preload" href="/fonts/hepta-slab.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/schibsted.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=8">
+<script type="module" src="/app.js?v=8"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top wrap">
+  <a class="brand" href="#main" aria-label="Evenfill, back to top">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path class="mark-fill" d="M5 17h7v8H5zM20 17h7v8h-7zM5 25h22v3H5z"/><path class="mark-line" d="M5 4v24h22V4M12 4v21h8V4"/></svg>
+    <span>Evenfill</span>
+  </a>
+  <nav aria-label="Page">
+    <a href="#ladder">How it works</a>
+    <a href="#cheat">Try to cheat</a>
+    <a href="#data">The data</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="h1">
+    <div class="wrap hero-text">
+      <h1 id="h1"><span>Same minute,</span> <span>same best price.</span></h1>
+      <div class="pitch">
+        <p>Evenfill is a contract for buying stock tokens from a dealer. If the dealer lets anyone pay less, everyone else that minute gets the difference back.</p>
+        <button class="go" id="run" type="button"><span class="go-label">Level the prices</span></button>
+        <p class="fine">Real contract, play money, test chain. No wallet.</p>
+      </div>
+    </div>
+
+    <div class="bench" id="bench">
+      <canvas id="glass" aria-hidden="true"></canvas>
+      <div class="tubes wrap" role="group" aria-label="What the dealer asks from each buyer, per NVDA share. Drag a level to change it."></div>
+    </div>
+    <div class="wrap controls">
+      <p class="status" id="status" role="status">Five buyers, five prices, all in the same minute.</p>
+      <div class="opts">
+        <label class="num">Shares each
+          <select id="shares"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="unused"><span>The cheapest buyer walks away, and the dealer says nothing</span></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="receipt" id="receipt" aria-labelledby="h-receipt">
+    <svg class="edge" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path id="wave" d="M0 30H1200V60H0Z"/></svg>
+    <div class="wrap">
+      <h2 id="h-receipt">Waiting for the first minute</h2>
+      <p class="lede" id="receipt-why"></p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Receipt">
+        <table>
+          <thead><tr><th scope="col">Buyer</th><th scope="col">Paid at first</th><th scope="col">Came back</th><th scope="col">Final cost</th><th scope="col" class="opt">Purchase</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="proof">
+        <ul id="proof"></ul>
+        <div class="mine">
+          <h3>Your minutes</h3>
+          <p id="since"></p>
+          <ol id="history"></ol>
+          <button class="line-btn" id="share" type="button">Copy a link to this minute</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ladder wrap" id="ladder" aria-labelledby="h-ladder">
+    <div class="split">
+      <h2 id="h-ladder">A cheap price gives itself away</h2>
+      <div>
+        <p>Every price has a secret code. The code of a cheap price reveals the codes of all dearer prices, but never of a cheaper one. To buy, you hand your code to the contract, so one cheap sale shows it how low the dealer went.</p>
+      </div>
+    </div>
+    <div class="steps" id="steps" aria-hidden="true"></div>
+    <input type="range" id="rung" min="0" max="64" value="40" aria-label="Price you hold the code for">
+    <div class="ends" aria-hidden="true"><span>Dearer</span><span>Cheaper</span></div>
+    <div class="ladder-ui">
+      <output id="rung-out" for="rung"></output>
+      <button class="line-btn" id="down" type="button">Reveal the dearer prices</button>
+      <button class="line-btn" id="up" type="button">Guess a cheaper one</button>
+    </div>
+    <p class="status" id="ladder-out" role="status"></p>
+  </section>
+
+  <section class="cheat" id="cheat" aria-labelledby="h-cheat">
+    <div class="wrap">
+      <div class="split">
+        <h2 id="h-cheat">Five ways to cheat, sent to the contract</h2>
+        <p>Each button makes the test chain run the trick for real. The answer is the contract's, not ours.</p>
+      </div>
+      <ul class="tricks" id="tricks"></ul>
+    </div>
+  </section>
+
+  <section class="data wrap" id="data" aria-labelledby="h-data">
+    <div class="split">
+      <h2 id="h-data">We measured the problem first. It is small.</h2>
+      <p id="data-text"></p>
+    </div>
+    <div class="dots"><canvas id="dots" role="img" aria-label=""></canvas><p class="dot-tip" id="dot-tip" role="status"></p></div>
+    <div class="today" id="today" hidden><h3>Widest gap of the last 24 hours</h3><p id="today-text"></p></div>
+    <div class="calc">
+      <label>Order size <input type="range" id="order" min="2" max="6" step="0.05" value="3"></label>
+      <p id="calc-out" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="limits" id="limits" aria-labelledby="h-limits">
+    <div class="wrap split">
+      <h2 id="h-limits">What it cannot do</h2>
+      <div class="faq">
+        <details open><summary>Catch a cash discount</summary><p>If the dealer pays a friend back outside the contract, the contract cannot see it. It only acts on prices that were shown as codes.</p></details>
+        <details><summary>Make the starting price fair</summary><p>Everyone in a minute gets the same reference price, set before the minute opens. A bad reference price is bad for everyone, and you can refuse it.</p></details>
+        <details><summary>Run on real money today</summary><p>No. The code passes our tests but has not been audited, and this page uses a private test chain. Stock tokens also have legal limits that depend on where you live.</p></details>
+        <details><summary>Pay refunds at once</summary><p>The contract waits 10 minutes after each minute closes, so anyone with a cheaper quote can still show it. This page skips the wait for you.</p></details>
+        <details><summary>Leave you unpaid if the dealer goes broke</summary><p>It should not come to that. Every purchase locks the largest possible refund from the dealer's deposit first. If the deposit cannot cover it, the purchase is refused.</p></details>
+        <details><summary>Remember who you are</summary><p>Your past minutes stay in this browser. We count visits and clicks per day, without addresses or names.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Evenfill is an unaudited prototype, not an offer to trade and not financial advice. Not affiliated with NVIDIA, Robinhood, Chainlink or Arcus.</p>
+  <a class="line-btn" href="#main">Set up another minute</a>
+</footer>
+<noscript><p class="wrap">This page runs a contract in front of you, so it needs JavaScript.</p></noscript>
+</body>
+</html>

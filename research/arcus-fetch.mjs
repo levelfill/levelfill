@@ -1,0 +1,15 @@
+import fs from "node:fs"; const RPC = "https://rpc.mainnet.chain.robinhood.com", S = new URL(".", import.meta.url).pathname.slice(1);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms)), t0 = Date.now();
+async function rpc(body) { for (let i = 0; i < 8; i++) { try { const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }); if (r.ok) { const j = await r.json(); if (!(Array.isArray(j) ? j.some(x => x.error) : j.error)) return j; if (!Array.isArray(j)) last = j.error.message; } else last = r.status; } catch (e) { last = e.message; } await sleep(700 * (i + 1)); } throw Error("rpc failed " + last); } let last;
+async function pool(items, n, f) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await f(items[k]); } })); return out; }
+const EXEC = "0x73318E03ba5293Ae754D377868F60949E0a7475A", T = "0x811a1093257d19f2157af705ca123673a523e19058164b0b471eca0991ef044f";
+const head = parseInt((await rpc({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] })).result, 16), DAYS = 2, blocks = Math.round(9.35 * 86400 * DAYS), hx = (n) => "0x" + n.toString(16);
+const ranges = []; for (let b = head - blocks; b < head; b += 9000) ranges.push([b, Math.min(b + 8999, head)]);
+const logs = (await pool(ranges, 4, async ([a, b]) => (await rpc({ jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [{ address: EXEC, topics: [T], fromBlock: hx(a), toBlock: hx(b) }] })).result)).flat();
+console.log("RFQ fills", logs.length, "ranges", ranges.length, ((Date.now() - t0) / 1000).toFixed(0) + "s");
+const tsOf = async (n) => parseInt((await rpc({ jsonrpc: "2.0", id: 1, method: "eth_getBlockByNumber", params: [hx(n), false] })).result.timestamp, 16);
+const pts = [...ranges.map(r => r[0]), head], anchor = await pool(pts, 3, async n => [n, await tsOf(n)]); const at = (n) => { let i = anchor.findIndex(x => x[0] > n); if (i < 1) i = anchor.length - 1; const [a, b] = [anchor[i - 1], anchor[i]]; return a[1] + (n - a[0]) * (b[1] - a[1]) / (b[0] - a[0]); };
+const check = await pool(logs.filter((_, i) => i % Math.ceil(logs.length / 25) === 0), 2, async l => { const n = parseInt(l.blockNumber, 16); return Math.abs(await tsOf(n) - at(n)); }); console.log("timestamp error, worst of 25:", Math.max(...check).toFixed(1) + "s", "median", check.sort((a, b) => a - b)[12].toFixed(1) + "s");
+const w = (d, i) => d.slice(2 + i * 64, 66 + i * 64), ad = (s) => "0x" + s.slice(-40);
+const fills = logs.map(l => ({ ts: at(parseInt(l.blockNumber, 16)), block: parseInt(l.blockNumber, 16), tx: l.transactionHash, maker: ad(l.topics[2]), taker: ad(l.topics[3]), sell: ad(w(l.data, 0)), buy: ad(w(l.data, 1)), sellAmt: String(BigInt("0x" + w(l.data, 2))), buyAmt: String(BigInt("0x" + w(l.data, 3))) }));
+fs.writeFileSync(S + "/arcus-fills-48h.json", JSON.stringify(fills)); console.log("done", ((Date.now() - t0) / 1000).toFixed(0) + "s");

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Levelfill: same minute, same best price for stock tokens</title>
+<meta name="description" content="A trading contract for stock tokens. When a cheaper price reaches the contract, everyone who bought from that dealer in the same minute gets the difference back. Try it with play money, then buy one from your own wallet on the test chain.">
+<meta name="theme-color" content="#05070d">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:title" content="Same minute, same best price">
+<meta property="og:description" content="When a cheaper price reaches the contract, everyone who bought that minute gets the difference back.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://levelfill.xyz/share.png">
+<meta property="og:url" content="https://levelfill.xyz/">
+<meta property="og:site_name" content="Levelfill">
+<link rel="canonical" href="https://levelfill.xyz/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg?v=28" type="image/svg+xml">
+<link rel="preload" href="/fonts/imbue.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/schibsted.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=34">
+<script type="module" src="/app.js?v=32"></script>
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="brand" href="#main" aria-label="Levelfill, back to top">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M8 0v11M16 0v11M24 0v11" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.500 12h7v7L8 25l-3.500-6zM12.500 12h7v7L16 25l-3.500-6zM20.500 12h7v7L24 25l-3.500-6z" fill="currentColor"/><path d="M2 29.500h28" stroke="#f1dcb0" stroke-width="1.8"/></svg>
+    <span>Levelfill</span>
+  </a>
+  <nav aria-label="Page" class="glass">
+    <a href="#receipt">Receipt</a>
+    <a href="#ladder">The chain</a>
+    <a href="#cheat">Try to cheat</a>
+    <a href="#data">The data</a>
+    <a href="#yours">Your trades</a>
+    <a href="#buy">Buy</a>
+  </nav>
+  <a class="pill small" href="#main" id="top-run">Level the prices</a>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="h1">
+    <div class="hero-text">
+      <h1 id="h1"><span><i>Same minute,</i></span> <span><i>same best</i></span> <span><i>price.</i></span></h1>
+      <div class="pitch">
+        <p>Levelfill is a contract for buying stock tokens from a dealer. When a cheaper price reaches it, everyone who bought that minute gets the difference back.</p>
+        <div class="act"><button class="pill" id="run" type="button"><span class="go-label">Level the prices</span><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v13M4.500 10.500 10 16l5.500-5.500" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><p class="fine">Play money, no wallet. Gaps are <a href="#data">wider than real life</a>. Or <a href="#buy" id="to-buy">buy one with your wallet</a>.</p></div>
+      </div>
+      <div class="controls">
+        <div class="said"><p class="status" id="status" role="status">Five buyers, five prices, all in the same minute.</p><a id="see" href="#receipt" hidden>See the receipt</a></div>
+        <div class="opts">
+          <label class="num">Shares each
+            <select id="shares"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="unused"><span>Cheapest buyer walks away, dealer says nothing</span></label>
+        </div>
+      </div>
+    </div>
+    <div class="bench" id="bench">
+      <div class="hang" data-hang="five" data-ray="0.7" data-veil-small="0.95"></div>
+      <div class="tubes" role="group" aria-label="What the dealer asks from each buyer, per NVDA share. Lower is cheaper. Drag a weight to change it."></div>
+    </div>
+  </section>
+
+  <section class="scene receipt" id="receipt" aria-labelledby="h-receipt">
+    <div class="sticky"><div class="hang" data-hang="five" data-level="1" data-calm="1" data-word="1" data-ww="0.6" data-wx="0.28" data-wy="0.82" data-ray="0.28" data-say="" id="say-price"></div></div>
+    <div class="col">
+      <div class="card glass">
+        <h2 id="h-receipt">Waiting for the first minute</h2>
+        <p class="lede" id="receipt-why"></p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Receipt">
+          <table>
+            <thead><tr><th scope="col">Buyer</th><th scope="col">Paid at first</th><th scope="col">Came back</th><th scope="col">Final cost</th><th scope="col" class="opt">Purchase</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card glass">
+        <ul class="proof" id="proof"></ul>
+      </div>
+      <div class="card glass mine">
+        <h3>Your minutes</h3>
+        <p id="since"></p>
+        <ol id="history"></ol>
+        <button class="pill ghost" id="share" type="button">Copy a link to this minute</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene ladder" id="ladder" aria-labelledby="h-ladder">
+    <div class="col">
+      <h2 id="h-ladder">A cheap price gives itself away</h2>
+      <p class="lede">Every price is a link with a secret code. A cheap link's code reveals all the dearer ones above it, never a cheaper one below. Buyers hand their code to the contract, so one cheap sale shows how low the dealer went.</p>
+      <div class="card glass">
+        <div class="steps" id="steps" aria-hidden="true"></div>
+        <input type="range" id="rung" min="0" max="64" value="40" aria-label="Price you hold the code for">
+        <div class="ends" aria-hidden="true"><span>Dearer</span><output id="rung-out" for="rung"></output><span>Cheaper</span></div>
+        <div class="ladder-ui">
+          <button class="pill ghost" id="down" type="button">Reveal the dearer prices</button>
+          <button class="pill ghost" id="up" type="button">Guess a cheaper one</button>
+        </div>
+        <p class="status" id="ladder-out" role="status"></p>
+      </div>
+    </div>
+    <div class="sticky"><div class="hang" data-hang="one" data-dim="0.3" data-ray="0.75"></div></div>
+  </section>
+
+  <section class="cheat" id="cheat" aria-labelledby="h-cheat">
+    <div class="split">
+      <h2 id="h-cheat">Five ways to cheat. Pull one.</h2>
+      <p class="lede">Each button asks the contract to run the trick on our test chain. The answer is the contract's, not ours.</p>
+    </div>
+    <div class="hang" data-hang="five" data-calm="0" data-veil="1" data-dim="0.25" data-ray="0.5" id="pulls"></div>
+    <ul class="tricks" id="tricks"></ul>
+  </section>
+
+  <section class="data" id="data" aria-labelledby="h-data">
+    <div class="hang" data-hang="five" data-hide="1" data-dim="1" data-ray="0.3"></div>
+    <div class="split">
+      <h2 id="h-data">We measured the problem first. It is small.</h2>
+      <p class="lede" id="data-text"></p>
+    </div>
+    <div class="card glass">
+      <div class="dots"><canvas id="dots" role="img" aria-label=""></canvas><p class="dot-tip" id="dot-tip" role="status"></p></div>
+      <div class="calc">
+        <label>Order size <input type="range" id="order" min="2" max="6" step="0.05" value="3"></label>
+        <p id="calc-out" aria-live="polite"></p>
+      </div>
+      <div class="today" id="today" hidden><h3>Widest gap in the last day we read</h3><p id="today-text"></p></div>
+    </div>
+  </section>
+
+  <section class="yours" id="yours" aria-labelledby="h-yours">
+    <div class="split">
+      <h2 id="h-yours">Did you pay more than the person next to you?</h2>
+      <p class="lede">Paste a wallet that trades stock tokens on Arcus. We set each of its trades against everyone else who traded the same token, the same way, in the same minute. Read only: nothing to sign, and the address is not stored on our side.</p>
+    </div>
+    <div class="card glass">
+      <form class="lookup" id="lookup" novalidate>
+        <label for="addr">Wallet address</label>
+        <div class="lookup-row">
+          <input id="addr" name="addr" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x…" aria-describedby="addr-help">
+          <button class="pill" type="submit" id="check">Check my trades</button>
+          <button class="pill ghost" type="button" id="connect">Connect wallet</button>
+        </div>
+        <p class="fine" id="addr-help">Kept in this browser so you can check again later. <button type="button" class="link" id="forget" hidden>Forget it</button></p>
+        <div class="wallets" id="wallets" hidden></div>
+      </form>
+      <div class="verdict-out" id="w-out" aria-live="polite">
+        <p class="w-big" id="w-big"></p>
+        <p class="w-why" id="w-why"></p>
+        <div class="table-scroll" id="w-table" tabindex="0" role="region" aria-label="Trades where someone did better" hidden>
+          <table>
+            <thead><tr><th scope="col">Trade</th><th scope="col">When</th><th scope="col">Your price</th><th scope="col">Best that minute</th><th scope="col">Difference</th></tr></thead>
+            <tbody id="w-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="yours buy" id="buy" aria-labelledby="h-buy">
+    <div class="split">
+      <h2 id="h-buy">Now buy one yourself, from your own wallet</h2>
+      <p class="lede">On our test chain, with play money we send you. Two other buyers, run by us, buy in the same minute, and one of them has a better deal with the dealer. Your wallet signs each step, and the contract hands you the difference.</p>
+    </div>
+    <div class="card glass">
+      <div class="buy-row">
+        <label class="num">Shares <select id="buy-shares"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+        <button class="pill" type="button" id="buy-go">Buy with my wallet</button>
+      </div>
+      <p class="fine" id="buy-help">Your wallet will ask to add the Levelfill test chain, then to sign up to three times: allow USDG, buy, and collect your refund. The test ether and USDG are free and worth nothing.</p>
+      <div class="wallets" id="buy-wallets" hidden></div>
+      <ol class="buy-steps" id="buy-steps" hidden>
+        <li data-step="chain">Connect and switch to the test chain</li>
+        <li data-step="quote">Get a price, checked against the chain in this browser</li>
+        <li data-step="approve">Allow the contract to take your USDG</li>
+        <li data-step="fill">Buy</li>
+        <li data-step="close">The minute closes</li>
+        <li data-step="claim">Collect your refund</li>
+      </ol>
+      <div class="verdict-out idle" id="buy-out" aria-live="polite">
+        <p class="w-big" id="buy-big"></p>
+        <p class="w-why" id="buy-why"></p>
+        <div class="buy-row" id="buy-after" hidden><button class="pill" type="button" id="buy-claim">Collect my refund</button><button class="pill ghost" type="button" id="buy-watch">Show NVDA and USDG in my wallet</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="limits" id="limits" aria-labelledby="h-limits">
+    <div class="hang" data-hang="five" data-hide="1" data-dim="0.6" data-ray="0.6"></div>
+    <div class="split">
+      <h2 id="h-limits">What it cannot do</h2>
+      <div class="faq">
+        <details open><summary>Catch a discount it never sees</summary><p>If the dealer pays a friend back in cash, or sells to them from a second address, the contract does not know. It only acts on prices that were bought or reported at the same dealer address.</p></details>
+        <details><summary>Make the starting price fair</summary><p>Everyone in a minute gets the same reference price, set before the minute opens. A bad reference price is bad for everyone, and you can refuse it.</p></details>
+        <details><summary>Run on real money today</summary><p>No. The code passes our tests but has not been audited, and this page uses a private test chain. Stock tokens also have legal limits that depend on where you live.</p></details>
+        <details><summary>Stop every trick</summary><p>Our own review found five weak spots, and the contract now closes them: a quote is signed for one buyer, one size and one use, the reference price can be posted at most 2 minutes early, and a dealer that reports a price it hid still pays a fine to the buyers. No outside auditor has checked it yet, and one might find more.</p></details>
+        <details><summary>Pay refunds at once</summary><p>The contract waits 10 minutes after each minute closes, so anyone with a cheaper quote can still show it. This page skips the wait for you.</p></details>
+        <details><summary>Promise a refund without a deposit</summary><p>Every purchase locks the largest possible refund from the dealer's deposit first. If the deposit cannot cover it, the purchase is refused.</p></details>
+        <details><summary>Remember who you are</summary><p>Your past minutes stay in this browser. We count visits and clicks per day, without addresses or names. A wallet you check is sent once to look up its trades, then kept only in this browser. A wallet you buy with is on our test chain, as every buyer is, and in our server's memory for an hour; the test chain is wiped when it restarts.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="hang" data-hang="five" data-level="1" data-calm="1" data-ray="0.5"></div>
+  <div class="foot-text">
+    <p class="foot-line">Five buyers. One level.</p>
+    <a class="pill" href="#main">Set up another minute</a>
+    <p class="fine">Levelfill is an unaudited prototype, not an offer to trade and not financial advice. Not affiliated with NVIDIA, Robinhood, Chainlink or Arcus.</p>
+    <p class="fine" id="foot-chain"></p>
+  </div>
+</footer>
+<noscript><p>This page runs a contract in front of you, so it needs JavaScript.</p></noscript>
+</body>
+</html>

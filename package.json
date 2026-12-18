@@ -1,0 +1,32 @@
+{
+  "name": "mfn-rfq",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vectors": "node offchain/make-vectors.mjs",
+    "build": "forge build",
+    "test": "node --test && forge test --no-match-contract Deep",
+    "local": "node server.mjs",
+    "scene": "esbuild src/scene.js --bundle --minify --format=esm --target=es2022 --outfile=public/scene.js",
+    "trade": "esbuild src/trade.js --bundle --minify --format=esm --target=es2022 --external:/chain.mjs --outfile=public/trade.js",
+    "demo": "node offchain/demo.mjs",
+    "test:deep": "forge test --match-contract Deep",
+    "signer": "esbuild src/fake-wallet.js --bundle --minify --format=iife --target=es2022 --outfile=.build/fake-wallet.js"
+  },
+  "devDependencies": {
+    "@fontsource-variable/hepta-slab": "^5.3.1",
+    "@fontsource-variable/imbue": "5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@foundry-rs/anvil": "^1.7.1",
+    "@foundry-rs/forge": "^1.7.1",
+    "axe-core": "^4.14.1",
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.5.0",
+    "@openzeppelin/contracts": "^5.6.1",
+    "viem": "^2.58.14"
+  }
+}
