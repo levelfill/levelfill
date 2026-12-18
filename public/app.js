@@ -77,7 +77,7 @@ const brief = (r) => {
   return r.unused ? `${NAMES[i]} walked away from ${per}, and the others still got that price.` : `${NAMES[i]} paid ${per}, so everyone else got the difference back.`;
 };
 const ago = (s) => { const m = Math.max(0, Math.round((Date.now() / 1000 - s) / 60)); return m < 1 ? "just now" : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`; };
-const tx = (h) => el("code", { textContent: h.slice(0, 10), title: h });
+const tx = (h) => h ? el("code", { textContent: h.slice(0, 10), title: h }) : "sent by someone else on the test chain"; // anyone may close a minute first
 
 function receipt(r) {
   const bought = r.buyers.filter((b) => b.bought).length; $("h-receipt").textContent = `${COUNT[bought]} buyers, one price: ${usd(Number(r.fair) / r.shares)} a share`; $("receipt-why").textContent = explain(r); $("say-price").dataset.say = usd(Number(r.fair) / r.shares); iron?.wake();

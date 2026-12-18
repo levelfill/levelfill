@@ -64,12 +64,12 @@ async function runMinute({ depths, shares, unused }) {
     const root = await maker.book.read("roots", [me, BigInt(Math.floor(s / 1440))]), ref = await maker.book.read("refs", [me, BigInt(s)]), before = (await maker.book.slot(me, s, ASK)).best;
     await net.warp(end + GRACE + 1); let bounty = 0n;
     if (unused) { const t = takers[deepest]; await t.autoReport(await t.book.now()); bounty = await t.book.read("bounties", [t.book.me]); if (bounty) await t.book.send("claimBounty", []); }
-    await net.warp(end + WINDOW); const closing = await net.asAdmin.send("finalize", [me, BigInt(s), ASK]), best = (await maker.book.slot(me, s, ASK)).best, leaf = quotes[0].leaf;
-    for (const [i, t] of takers.entries()) if (buyers[i].bought) { const { result, receipt } = await t.book.send("claimRebate", [me, BigInt(s), ASK, t.book.me]); Object.assign(buyers[i], { refund: result, final: buyers[i].paid - result, refundTx: receipt.transactionHash }); }
+    await net.warp(end + WINDOW); const closeTx = await close(s), best = (await maker.book.slot(me, s, ASK)).best, leaf = quotes[0].leaf;
+    for (const [i, t] of takers.entries()) if (buyers[i].bought) { const { refund, tx } = await claimFor(t, s); Object.assign(buyers[i], { refund, final: buyers[i].paid - refund, refundTx: tx }); }
     // a dealer who hid the best price is fined, and the buyers share half of it: they end a little below the best price
     const { fines } = await maker.book.slot(me, s, ASK), target = amountOf(ASK, leaf, ref, best, size) - fines / BigInt(buyers.filter((b) => b.bought).length), off = buyers.filter((b) => b.bought).map((b) => (b.final > target ? b.final - target : target - b.final)), fair = amountOf(ASK, leaf, ref, best, size), end_ = buyers.find((b) => b.bought).final;
     if (off.some((d) => d > 2n)) throw new Error("a buyer did not end at the best price");
-    return { slot: s, shares, unused, ref, priceUpdatedAt: price.updatedAt, priceLive: price.live, before, best, fair, final: end_, fines, buyers, bounty, closeTx: closing.receipt.transactionHash, root, quotes, contract: net.address, ms: Math.round(performance.now() - started) };
+    return { slot: s, shares, unused, ref, priceUpdatedAt: price.updatedAt, priceLive: price.live, before, best, fair, final: end_, fines, buyers, bounty, closeTx, root, quotes, contract: net.address, ms: Math.round(performance.now() - started) };
   } finally { maker.disclose = true; maker.deepest.data = {}; for (const t of takers) t.store.data = { quotes: {}, fills: {} }; }
 }
 
@@ -91,10 +91,21 @@ async function runCheat(kind) {
   try { const quote = await mallory.accept(await raw(mallory, 10, E18), ASK, E18); return { kind, ...(await CHEATS[kind]({ s, t: mallory, quote, q: fillArgs(quote) })), ms: Math.round(performance.now() - started) }; }
   finally { await settle(s); maker.deepest.data = {}; mallory.store.data = { quotes: {}, fills: {} }; }
 }
+// The page relays visitors' transactions, so anyone may finalize a minute or claim a buyer's rebate (it is paid to
+// the buyer either way) a moment before the server does. Both are fine: these read the outcome instead of failing.
+async function close(s) {
+  try { return (await net.asAdmin.send("finalize", [me, BigInt(s), ASK])).receipt.transactionHash; }
+  catch (e) { if ((await maker.book.slot(me, s, ASK)).finalized) return null; throw e; }
+}
+async function claimFor(t, s) {
+  const owed = await maker.book.read("pendingRebate", [me, BigInt(s), ASK, t.book.me]);
+  try { const { result, receipt } = await t.book.send("claimRebate", [me, BigInt(s), ASK, t.book.me]); return { refund: result, tx: receipt.transactionHash }; }
+  catch (e) { if ((await maker.book.read("positions", [me, BigInt(s), ASK, t.book.me]))[2]) return { refund: owed, tx: null }; throw e; }
+}
 /** Closes a trick's minute so nothing stays locked in the dealer's deposit. */
 async function settle(s) {
   try {
-    if ((await maker.book.slot(me, s, ASK)).size === 0n) return; await net.warp((s + 1) * SLOT + WINDOW); await net.asAdmin.send("finalize", [me, BigInt(s), ASK]);
+    if ((await maker.book.slot(me, s, ASK)).size === 0n) return; await net.warp((s + 1) * SLOT + WINDOW); await close(s);
     try { await mallory.book.send("claimRebate", [me, BigInt(s), ASK, mallory.book.me]); } catch { /* nothing owed */ } try { await mallory.book.send("claimBounty", []); } catch { /* nothing owed */ }
   } catch (e) { log(`settle: ${e.shortMessage ?? e.message}`); }
 }
@@ -108,7 +119,7 @@ const tradeAbi = bookAbi.filter((x) => ["fill", "claimRebate", "pendingRebate", 
 const CHAIN = { chainId: CHAIN_ID, name: "Levelfill test chain", rpc: "/rpc", book: net.address, base: net.aapl, usdg: net.usdg, maker: me, abi: tradeAbi };
 function startTrade(ip, taker, shares) {
   let tell; const quoted = new Promise((ok, no) => { tell = { ok, no }; });
-  const key = taker.toLowerCase(), st = { status: "starting", shares }; trades.set(key, st); byIp.set(ip, st);
+  const key = taker.toLowerCase(), st = { status: "starting", shares, ip }; trades.set(key, st); byIp.set(ip, st);
   fair(ip, async () => {
     const size = BigInt(shares) * E18; let s;
     try {
@@ -122,7 +133,7 @@ function startTrade(ip, taker, shares) {
       tell.ok({ quote, others, slot: s, holdMs: HOLD });
       for (const end = Date.now() + HOLD; Date.now() < end && !st.filled && !st.cancel;) { const [bought] = await maker.book.read("positions", [me, BigInt(s), ASK, taker]); if (bought > 0n) st.filled = true; else await sleep(600); }
       st.filled = (await maker.book.read("positions", [me, BigInt(s), ASK, taker]))[0] > 0n; // a purchase may land as it is cancelled
-      await net.warp((s + 1) * SLOT + WINDOW); await net.asAdmin.send("finalize", [me, BigInt(s), ASK]);
+      await net.warp((s + 1) * SLOT + WINDOW); await close(s);
       for (const t of takers.slice(0, OTHERS.length)) try { await t.book.send("claimRebate", [me, BigInt(s), ASK, t.book.me]); } catch { /* someone claimed it for them */ }
       const slot = await maker.book.slot(me, s, ASK);
       Object.assign(st, { status: st.filled ? "closed" : "expired", best: slot.best, fair: amountOf(ASK, quote.leaf, BigInt(await maker.book.read("refs", [me, BigInt(s)])), slot.best, size), owed: st.filled ? await maker.book.read("pendingRebate", [me, BigInt(s), ASK, taker]) : 0n });
@@ -234,12 +245,15 @@ const server = createServer(async (req, res) => {
         // one open minute per wallet and per visitor: a new one closes the old, so nobody can hold the chain clock for long
         const mine = [trades.get(b.taker.toLowerCase()), byIp.get(ip)].filter(Boolean);
         if (mine.some((t) => t.status === "starting")) return json(409, { error: "You are already getting a price. Wait a few seconds." });
+        // only the visitor who opened a minute can close it early: anyone else naming that wallet waits for it to end
+        if (mine.some((t) => t.status === "open" && t.ip !== ip)) return json(409, { error: "This wallet already has a minute open. Try again in two minutes." });
         for (const t of mine) if (t.status === "open") t.cancel = true; // they said no in their wallet and pressed again
         return json(200, await startTrade(ip, b.taker, b.shares));
       }
       if (pathname === "/api/trade/status") {
         if (typeof b?.taker !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.taker)) return json(400, { error: "Send a wallet address." });
-        const st = trades.get(b.taker.toLowerCase()); return st ? json(200, { ...st, waiting }) : json(404, { error: "No minute for this wallet." });
+        const st = trades.get(b.taker.toLowerCase()); if (!st) return json(404, { error: "No minute for this wallet." });
+        const { ip: _ip, cancel: _cancel, ...shown } = st; return json(200, { ...shown, waiting }); // never echo who opened it
       }
       if (pathname === "/api/cheat") { if (!Object.hasOwn(CHEATS, b?.kind ?? "")) return json(400, { error: "Unknown trick." }); return json(200, await fair(ip, () => runCheat(b.kind))); }
       return json(404, { error: "Not found." });

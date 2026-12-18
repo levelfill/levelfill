@@ -33,3 +33,6 @@ An external audit is still needed before mainnet.
 
 6. The page's `/rpc` lets visitors' wallets send transactions to the test chain, and the play tokens were the test suite's `MockToken`, which has an open `pause()`. Anyone could have frozen every transfer. The site now deploys `contracts/PlayToken.sol`, which has no pause.
 7. A wallet purchase holds the test chain's clock until the buyer signs. One visitor could hold it for several sessions in a row; now each wallet and each visitor has at most one open minute, held for at most 2 minutes.
+8. `PlayToken.mint` was open to anyone through `/rpc`, so the supply could be pushed to the uint256 limit and no visitor could be given play money again. Only the deployer (the server) can mint now (`NotMinter`).
+9. Anyone could cancel another visitor's open purchase by sending that wallet's address to `/api/trade`. Only the visitor who opened a minute can close it early now, and the status answer no longer includes who opened it.
+10. Anyone can finalize a minute or claim a buyer's rebate through `/rpc` just before the server does (the rebate still goes to the buyer). The server now reads the outcome instead of failing the run.
