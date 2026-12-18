@@ -14,7 +14,7 @@ import { toJson } from "./api.mjs";
 
 export const RPC = process.env.TESTNET_RPC ?? "https://rpc.testnet.chain.robinhood.com", CHAIN_ID = Number(process.env.TESTNET_CHAIN_ID ?? 46_630);
 export const EXPLORER = process.env.TESTNET_EXPLORER ?? "https://explorer.testnet.chain.robinhood.com";
-const E18 = 10n ** 18n, USD = 1_000_000n, NEED = parseEther(process.env.TESTNET_MIN_ETH ?? "0.003"), GIFT = parseEther(process.env.TESTNET_GIFT ?? "0.0005"), LOW = GIFT / 3n; // at 0.01 gwei, 0.0005 ETH pays for hundreds of purchases
+const E18 = 10n ** 18n, USD = 1_000_000n, NEED = parseEther(process.env.TESTNET_MIN_ETH ?? "0.003"), GIFT = parseEther(process.env.TESTNET_GIFT ?? "0.00005"), LOW = GIFT / 3n; // at 0.01 gwei a purchase costs about 0.000003 ETH: this pays for about 15 transactions
 const tokenAbi = artifact("PlayToken.sol/PlayToken").abi, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const tradeAbi = bookAbi.filter((x) => ["fill", "claimRebate", "pendingRebate", "positions", "roots", "refs", "used", "Filled", "Claimed"].includes(x.name) || x.type === "error");
 
@@ -103,7 +103,7 @@ export async function startTestnet({ dataDir, refFor, log = () => {} }) {
       if ((await pc.getBalance({ address: taker })) < LOW) {
         if (d === day && n >= 3) throw Object.assign(new Error("This connection already got test gas for three wallets today. Get more from the Robinhood Chain faucet."), { status: 429 });
         if (Date.now() - (st.funded[t] ?? 0) < 86_400_000) throw Object.assign(new Error("This wallet already got test gas today and has spent it. Get more from the Robinhood Chain faucet."), { status: 429 });
-        if ((await pc.getBalance({ address: me })) < parseEther("0.002")) throw Object.assign(new Error("Our test gas has run out for now. Get test ETH from the Robinhood Chain faucet and press again."), { status: 503 });
+        if ((await pc.getBalance({ address: me })) < parseEther("0.0008")) throw Object.assign(new Error("Our test gas has run out for now. Get test ETH from the Robinhood Chain faucet and press again."), { status: 503 });
         out.gas = (await pc.waitForTransactionReceipt({ hash: await server.sendTransaction({ to: taker, value: GIFT }) })).transactionHash; st.funded[t] = Date.now(); save(); gasByIp.set(ip, [day, d === day ? n + 1 : 1]);
       }
       if ((await balanceOf(st.usdg, taker)) < 2_000n * USD) out.usdg = (await mint(st.usdg, taker, 10_000n * USD)).receipt.transactionHash;
