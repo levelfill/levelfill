@@ -131,3 +131,11 @@ html:not(.gl) .tube .tag::after { content: ""; position: absolute; left: 50%; bo
 .report [aria-invalid=true] { border-color: #ff9a8a; } .report .pill { justify-self: start; } .report .pill:disabled { opacity: .6; cursor: wait; }
 .report .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 @media (max-width: 900px) { .report .pill { justify-self: stretch; } }
+.w-share { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 18px; } .w-share[hidden] { display: none; }
+/* how page (shares the report page layout) */
+.how section { display: grid; gap: 14px; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--line); }
+.how h2 { font-size: clamp(34px, 5vw, 56px); line-height: .95; } .how h3 { font-size: 18px; margin: 10px 0 0; } .how p { max-width: 62ch; }
+.how a:not(.pill):not(.back) { color: var(--gold); } .how .pill { margin-top: 6px; }
+.how ol.plain { display: grid; gap: 12px; padding-left: 1.3em; max-width: 62ch; } .how ol.plain li::marker { color: var(--gold); font-weight: 600; }
+.how dl.words { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; margin: 0; max-width: 62ch; } .how dt { font-weight: 600; } .how dd { margin: 0; color: var(--soft); }
+@media (max-width: 600px) { .how dl.words { grid-template-columns: minmax(0, 1fr); gap: 2px; } .how dd { margin-bottom: 10px; } }

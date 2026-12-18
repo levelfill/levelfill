@@ -184,7 +184,7 @@ let checking = false;
 async function checkWallet(address, how) {
   if (checking) return; const input = $("addr"), big = $("w-big"), why = $("w-why"), btn = $("check");
   if (!ADDR.test(address)) { input.setAttribute("aria-invalid", "true"); $("w-out").classList.remove("idle"); big.textContent = "That is not a wallet address."; why.textContent = "It starts with 0x and has 40 more letters and digits. Copy it from your wallet app."; $("w-table").hidden = true; input.focus(); return; }
-  input.removeAttribute("aria-invalid"); input.value = address; checking = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "Reading Arcus…"; $("w-out").classList.remove("idle"); big.classList.add("wait");
+  input.removeAttribute("aria-invalid"); input.value = address; checking = true; $("w-share").hidden = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "Reading Arcus…"; $("w-out").classList.remove("idle"); big.classList.add("wait");
   const saved = memory.get("wallet", null), since = saved?.address?.toLowerCase() === address.toLowerCase() ? saved.to : undefined;
   try {
     const w = await call("/api/wallet", { address, ...(since ? { since } : {}) }), days = Math.max(1, Math.round((w.to - w.from) / 86400)), span = `the last ${days} day${days > 1 ? "s" : ""}`;
@@ -194,13 +194,14 @@ async function checkWallet(address, how) {
     if (!w.worse) {
       big.textContent = w.shared ? `In ${w.shared} shared minute${w.shared > 1 ? "s" : ""}, nobody got a better price than you.` : `None of your ${w.trades} trades shared a minute with anyone else.`;
       why.textContent = fresh + `We read ${w.trades} trade${w.trades > 1 ? "s" : ""} worth ${cents(w.volume)} in ${span}. ${w.shared ? "Every time someone traded the same token the same way in the same minute, your price was as good or better." : "With nobody else in the same minute, there is nothing to compare, and nothing Levelfill would change."}`;
-      $("w-table").hidden = true; return;
+      $("w-table").hidden = true; if (w.shared) showShare(address, `In ${w.shared} minute${w.shared > 1 ? "s" : ""} where others traded the same stock token on Robinhood Chain, nobody got a better price than me.`); return;
     }
     big.textContent = `${w.worse} of your ${w.trades} trades got a worse price than someone else that minute: ${cents(w.extra)} in all.`;
     why.append(fresh, `That is out of ${cents(w.volume)} traded in ${span}, so `, el("b", { textContent: `${((w.extra / w.volume) * 100).toFixed(3)}%` }), ". Prices also move within a minute, so part of this is the market, not the dealer. On Levelfill, a buyer in a minute where someone got a cheaper price from the same dealer gets the difference back.");
     const cell = (label, kid, className = "") => { const td = el("td", { className }, kid); td.dataset.l = label; return td; };
     $("w-rows").append(...w.rows.map((r, i) => { const row = el("tr", {}, el("th", { scope: "row" }, `${r.buying ? "Bought" : "Sold"} ${r.symbol}`), cell("When", when(r.ts)), cell("You", txLink(r.tx, cents(r.price))), cell("Best", txLink(r.bestTx, cents(r.best))), cell("Difference", `${cents(r.extra)} (${(r.bps / 100).toFixed(2)}%)`, "bad")); row.style.animationDelay = `${i * 40}ms`; return row; }));
     $("w-table").hidden = false; $("w-table").setAttribute("aria-label", w.rows.length < w.worse ? `The ${w.rows.length} trades with the largest difference` : "Trades where someone did better");
+    showShare(address, `${w.worse} of my ${w.trades} stock token trades on Robinhood Chain got a worse price than someone else in the same minute: ${cents(w.extra)} in all.`);
   } catch (e) { big.classList.remove("wait"); big.textContent = "We could not read that wallet."; why.textContent = e.message; $("w-table").hidden = true; }
   finally { checking = false; btn.removeAttribute("aria-busy"); btn.textContent = "Check my trades"; }
 }
@@ -223,7 +224,18 @@ $("lookup").addEventListener("submit", (e) => { e.preventDefault(); checkWallet(
 $("addr").addEventListener("input", () => $("addr").removeAttribute("aria-invalid"));
 $("forget").addEventListener("click", () => { try { localStorage.removeItem("levelfill:wallet"); } catch { /* private mode */ } $("addr").value = ""; $("forget").hidden = true; $("w-out").classList.add("idle"); $("addr").focus(); });
 $("w-out").classList.add("idle");
-{ const saved = memory.get("wallet", null); if (saved?.address && ADDR.test(saved.address)) { $("addr").value = saved.address; $("forget").hidden = false; checkWallet(saved.address, "wallet_return"); } }
+// Sharing a result: the post names no address; the copied link carries it after "#", which browsers never send to a server.
+function showShare(address, line) {
+  $("w-x").href = `https://x.com/intent/post?text=${encodeURIComponent(`${line} Check yours:`)}&url=${encodeURIComponent(`${location.origin}/#yours`)}`;
+  $("w-copy").dataset.link = `${location.origin}/#w=${address}`; $("w-copy").textContent = "Copy a link to this check"; $("w-share").hidden = false;
+}
+$("w-copy").addEventListener("click", async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "Link copied"; track("wallet_copy"); } catch { b.textContent = "Copy failed: select the address above instead"; } }); // currentTarget is gone after an await
+$("w-x").addEventListener("click", () => track("wallet_share"));
+{
+  const linked = /^#w=(0x[0-9a-fA-F]{40})$/.exec(location.hash)?.[1], saved = memory.get("wallet", null);
+  if (linked) { $("yours").scrollIntoView(); checkWallet(linked, "wallet_link"); }
+  else if (saved?.address && ADDR.test(saved.address)) { $("addr").value = saved.address; $("forget").hidden = false; checkWallet(saved.address, "wallet_return"); }
+}
 
 /* ---- buy with your own wallet, on the test chain ---- */
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms)), plural = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`, txShort = (h) => `${h.slice(0, 10)}…${h.slice(-4)}`;

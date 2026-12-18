@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Levelfill works, in plain words · Levelfill</title>
+<meta name="description" content="Two people buy the same stock token in the same minute and pay different prices. Levelfill pays the one who paid more the difference back, from the seller's deposit. Here is how, without jargon.">
+<link rel="canonical" href="https://levelfill.xyz/how">
+<meta property="og:title" content="How Levelfill works, in plain words">
+<meta property="og:description" content="Same minute, same best price: how the refund works, what it cannot do, and what the words mean.">
+<meta property="og:image" content="https://levelfill.xyz/share.png">
+<meta property="og:url" content="https://levelfill.xyz/how">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg?v=1">
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"What problem does Levelfill solve?","acceptedAnswer":{"@type":"Answer","text":"When you buy a stock token from a seller, someone else buying the same token in the same minute can get a cheaper price. You never see it. Levelfill makes the contract notice it and pay you the difference."}},
+{"@type":"Question","name":"Where does the refund come from?","acceptedAnswer":{"@type":"Answer","text":"From the seller's deposit. Before each sale the contract locks enough of the deposit to cover the largest refund that sale could need. If the deposit cannot cover it, the sale is refused."}},
+{"@type":"Question","name":"Do I have to do anything to get it?","acceptedAnswer":{"@type":"Answer","text":"No comparing, no asking. About 11 minutes after your minute ends, the refund can be collected with one transaction. Anyone may send it, and it always goes to you."}},
+{"@type":"Question","name":"Can I use Levelfill with real money?","acceptedAnswer":{"@type":"Answer","text":"Not yet. The contract has not been audited by an outside firm, and the purchases on the site use play money on a test chain. The wallet check reads real trades on Robinhood Chain."}}
+]}
+</script>
+</head>
+<body>
+<main class="report how">
+  <a class="back" href="/">Levelfill</a>
+  <h1>How it works, in plain words</h1>
+  <p class="lede">Two people buy the same stock token, from the same seller, in the same minute. One pays more. Levelfill pays that person the difference back, without anyone having to notice, compare or ask.</p>
+
+  <section aria-labelledby="q1">
+    <h2 id="q1">The problem</h2>
+    <p>On a blockchain you buy a stock token, such as one share of NVDA, from a seller who names a price just for you. Someone else in the same minute may get a cheaper one. You never see their price, so you never know.</p>
+    <p>In the real Arcus trades we read on Robinhood Chain, the gap is small: usually around a hundredth of a percent. <a href="/#data">See the data</a>, or <a href="/#yours">check your own trades</a>.</p>
+  </section>
+
+  <section aria-labelledby="q2">
+    <h2 id="q2">What Levelfill does</h2>
+    <ol class="plain">
+      <li><b>The seller locks the day&#8217;s prices in advance.</b> Every cheaper price is sealed behind a code, so the seller cannot invent new ones later.</li>
+      <li><b>Every sale shows its code on the blockchain.</b> When anyone buys at a cheaper price, everybody can see how cheap that minute went.</li>
+      <li><b>The contract levels the minute.</b> Each buyer who paid more gets the difference back, paid from the seller&#8217;s deposit.</li>
+    </ol>
+    <p><a class="pill" href="/#main">Try it with play money</a></p>
+  </section>
+
+  <section aria-labelledby="q3">
+    <h2 id="q3">Questions</h2>
+    <h3>Where does the refund come from?</h3>
+    <p>From the seller&#8217;s deposit. Before each sale the contract locks enough of it to cover the largest refund that sale could need. If the deposit cannot cover it, the sale is refused.</p>
+    <h3>Do I have to do anything?</h3>
+    <p>No comparing, no asking. About 11 minutes after your minute ends, the refund can be collected with one transaction. Anyone may send it, and it always goes to you.</p>
+    <h3>What if the seller hides a cheaper price?</h3>
+    <p>Whoever got that price can show its code to the contract later. The seller is then fined, and half the fine goes to the buyers of that minute.</p>
+    <h3>Can I use it with real money?</h3>
+    <p>Not yet. The contract has not been audited by an outside firm, and purchases on this site use play money on a test chain. The wallet check reads real trades.</p>
+  </section>
+
+  <section aria-labelledby="q4">
+    <h2 id="q4">What it cannot do</h2>
+    <p>It cannot see deals made outside the contract, such as cash paid back to a friend. It cannot make the starting price fair: everyone in a minute gets the same reference price, and you can refuse it. And a cheaper price that nobody bought and nobody reported creates no refund.</p>
+  </section>
+
+  <section aria-labelledby="q5">
+    <h2 id="q5">The words, in one line each</h2>
+    <dl class="words">
+      <dt>Seller</dt><dd>The market maker, also called the dealer: the one who sells you the token and names your price.</dd>
+      <dt>Quote</dt><dd>A price the seller signs for you alone, for one size, usable once.</dd>
+      <dt>Deposit</dt><dd>Money the seller locks in the contract so refunds are always covered.</dd>
+      <dt>Minute</dt><dd>Everyone who buys the same token in the same clock minute is compared together.</dd>
+      <dt>Code</dt><dd>The secret that unlocks a cheaper price. Using it makes it public, which is the whole trick.</dd>
+    </dl>
+  </section>
+
+  <p class="fine">Levelfill is an unaudited prototype, not an offer to trade and not financial advice. <a href="/report">Report a problem</a>.</p>
+</main>
+</body>
+</html>

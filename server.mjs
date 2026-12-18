@@ -48,7 +48,7 @@ async function prepare() { // keeps the play money flowing, and the next minutes
   if (m.base < 300n * E18) { await net.mint(net.aapl, me, 1_000n * E18); await maker.book.approve(net.aapl, 1_000n * E18); await maker.book.send("depositInventory", [1_000n * E18, 0n]); }
   if (m.bond - m.locked < 1_000_000_000n) { await net.mint(net.usdg, me, 1_000_000_000n); await maker.book.approve(net.usdg, 1_000_000_000n); await maker.book.send("depositBond", [1_000_000_000n]); }
   for (const t of [...takers, mallory]) if (await net.usdgOf(t.book.me) < 100_000_000_000n) await net.mint(net.usdg, t.book.me, 1_000_000_000_000n);
-  const [error] = await maker.tick(); if (error) throw error;
+  const [error] = (await maker.tick()).length ? await maker.tick() : []; if (error) throw error; // a second round reads the clock again
 }
 
 /** One minute on the contract: quotes, purchases, the report window, closing and refunds. */
@@ -169,7 +169,7 @@ const demo = () => enqueue(() => runMinute(DEFAULT)); // what a new visitor sees
 let latest = await demo(); setInterval(() => demo().then((r) => { latest = r; }, (e) => log(`demo run: ${e.shortMessage ?? e.message}`)), 600_000).unref(); log(`first run took ${latest.ms} ms`);
 
 /* ---- counts only: no addresses, no IPs ---- */
-const EVENTS = new Set(["visit", "return_visit", "aha_action", "result_shown", "share_click", "cheat", "wallet_check", "wallet_connect", "wallet_return", "buy_start", "buy_done", "buy_claim"]), counts = load("counts.json", {});
+const EVENTS = new Set(["visit", "return_visit", "aha_action", "result_shown", "share_click", "cheat", "wallet_check", "wallet_connect", "wallet_return", "buy_start", "buy_done", "buy_claim", "wallet_link", "wallet_share", "wallet_copy"]), counts = load("counts.json", {});
 const count = (name) => { const d = new Date().toISOString().slice(0, 10); (counts[d] ??= {})[name] = (counts[d][name] ?? 0) + 1; };
 const saveCounts = () => { try { const f = join(DATA, "counts.json"); writeFileSync(f + ".tmp", JSON.stringify(counts)); renameSync(f + ".tmp", f); } catch (e) { log(`counts: ${e.message}`); } }; setInterval(saveCounts, 30_000).unref();
 
@@ -195,7 +195,7 @@ async function served(path, depth = 0) {
   }
   recent.set(path, { at: performance.now(), data }); return data;
 }
-const PAGES = { "/report": "/report.html" }; // pages with a clean address
+const PAGES = { "/report": "/report.html", "/how": "/how.html" }; // pages with a clean address
 const packed = new Map(), TEXTY = /^(text\/|application\/(json|manifest)|image\/svg)/;
 /** Brotli or gzip, made once per version of a file. */
 function pack(data, etag, accept = "") {

@@ -15,6 +15,7 @@
 <meta property="og:url" content="https://levelfill.xyz/">
 <meta property="og:site_name" content="Levelfill">
 <link rel="canonical" href="https://levelfill.xyz/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Levelfill","url":"https://levelfill.xyz/","applicationCategory":"FinanceApplication","operatingSystem":"Any","description":"A contract for buying stock tokens where everyone who buys in the same minute ends at the same best price: whoever paid more gets the difference back from the seller's deposit. Also checks real Robinhood Chain trades against everyone else's in the same minute.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon.svg?v=28" type="image/svg+xml">
 <link rel="preload" href="/fonts/imbue.woff2" as="font" type="font/woff2" crossorigin>
@@ -31,11 +32,12 @@
     <span>Levelfill</span>
   </a>
   <nav aria-label="Page" class="glass">
+    <a href="/how">How it works</a>
     <a href="#receipt">Receipt</a>
     <a href="#ladder">The chain</a>
     <a href="#cheat">Try to cheat</a>
     <a href="#data">The data</a>
-    <a href="#yours">Your trades</a>
+    <a href="#yours">Check your trades</a>
     <a href="#buy">Buy</a>
   </nav>
   <a class="pill small" href="#main" id="top-run">Level the prices</a>
@@ -46,8 +48,8 @@
     <div class="hero-text">
       <h1 id="h1"><span><i>Same minute,</i></span> <span><i>same best</i></span> <span><i>price.</i></span></h1>
       <div class="pitch">
-        <p>Levelfill is a contract for buying stock tokens from a dealer. When a cheaper price reaches it, everyone who bought that minute gets the difference back.</p>
-        <div class="act"><button class="pill" id="run" type="button"><span class="go-label">Level the prices</span><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v13M4.500 10.500 10 16l5.500-5.500" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><p class="fine">Play money, no wallet. Gaps are <a href="#data">wider than real life</a>. Or <a href="#buy" id="to-buy">buy one with your wallet</a>.</p></div>
+        <p>Buy a share on chain. If someone else in the same minute got it cheaper from the same seller, you get the difference back, paid by the contract from the seller&#8217;s deposit.</p>
+        <div class="act"><button class="pill" id="run" type="button"><span class="go-label">Level the prices</span><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v13M4.500 10.500 10 16l5.500-5.500" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><p class="fine">Play money, gaps <a href="#data">wider than real life</a>. <a href="#yours" id="to-yours">Check your real trades</a> or <a href="#buy" id="to-buy">buy with a wallet</a>.</p></div>
       </div>
       <div class="controls">
         <div class="said"><p class="status" id="status" role="status">Five buyers, five prices, all in the same minute.</p><a id="see" href="#receipt" hidden>See the receipt</a></div>
@@ -152,6 +154,7 @@
       <div class="verdict-out" id="w-out" aria-live="polite">
         <p class="w-big" id="w-big"></p>
         <p class="w-why" id="w-why"></p>
+        <p class="w-share" id="w-share" hidden><a class="pill ghost small" id="w-x" href="https://x.com/" target="_blank" rel="noopener">Share on X</a> <button type="button" class="link" id="w-copy">Copy a link to this check</button></p>
         <div class="table-scroll" id="w-table" tabindex="0" role="region" aria-label="Trades where someone did better" hidden>
           <table>
             <thead><tr><th scope="col">Trade</th><th scope="col">When</th><th scope="col">Your price</th><th scope="col">Best that minute</th><th scope="col">Difference</th></tr></thead>
@@ -213,7 +216,7 @@
     <p class="foot-line">Five buyers. One level.</p>
     <a class="pill" href="#main">Set up another minute</a>
     <p class="fine">Levelfill is an unaudited prototype, not an offer to trade and not financial advice. Not affiliated with NVIDIA, Robinhood, Chainlink or Arcus.</p>
-    <p class="fine">Found a problem? <a href="/report">Report it privately</a>.</p>
+    <p class="fine"><a href="/how">How it works, in plain words</a>. Found a problem? <a href="/report">Report it privately</a>.</p>
     <p class="fine" id="foot-chain"></p>
   </div>
 </footer>

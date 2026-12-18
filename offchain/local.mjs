@@ -46,7 +46,8 @@ export async function startLocal({ log, makerOptions, chainId = foundry.id, symb
   const mm = await person(); await asAdmin.send("setDealer", [mm.me, true]); await mm.approve(aapl, 1_000n * E18); await mm.approve(usdg, START_USDG);
   await mm.send("depositBond", [1_700_000_000n]); await mm.send("depositInventory", [1_000n * E18, START_USDG / 2n]); // the plan's $1.7k bond
   const maker = new Maker({ book: mm, master: new Uint8Array(randomBytes(32)), terms: TERMS, refFor: async (s) => REF + BigInt(s % 7) * 10_000n, depthFor: (tier) => (tier === "vip" ? 40 : 10), log, ...makerOptions });
-  const [error] = await maker.tick(); if (error) { kill(); throw error; }
+  // a slow chain can let the next minute start before its reference price lands (TooLate): one more round reads the clock again
+  const [error] = (await maker.tick()).length ? await maker.tick() : []; if (error) { kill(); throw error; }
   const api = createApi({ maker, keys: KEYS, log }); await new Promise((ok) => api.listen(0, "127.0.0.1", ok));
   const url = `http://127.0.0.1:${api.address().port}`;
   const warp = async (timestamp) => { await test.setNextBlockTimestamp({ timestamp: BigInt(timestamp) }); await test.mine({ blocks: 1 }); };
