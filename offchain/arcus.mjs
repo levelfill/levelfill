@@ -85,7 +85,8 @@ export class Arcus {
     return { trades: ts.length, minutes: used, low: p[0], median, high: p.at(-1), last: { price: last.price, ts: Math.round(last.ts), tx: last.tx }, better, vsMedianBps: price ? +((price / median - 1) * 1e4 * (buying ? 1 : -1)).toFixed(2) : null, to: Math.round(this.data.upTo) };
   }
   async symbol(token) {
-    if (!this.symbols[token]) this.symbols[token] = await this.client.readContract({ address: token, abi: ERC20_SYMBOL, functionName: "symbol" }).catch(() => "a token");
+    // A symbol is whatever the token's contract says: keep only short plain ones, so no one can name a token "=HYPERLINK(...)".
+    if (!this.symbols[token]) { const s = await this.client.readContract({ address: token, abi: ERC20_SYMBOL, functionName: "symbol" }).catch(() => ""); this.symbols[token] = /^[A-Za-z0-9.\-]{1,16}$/.test(s) ? s : `${token.slice(0, 6)}…${token.slice(-4)}`; }
     return this.symbols[token];
   }
   summarize() {

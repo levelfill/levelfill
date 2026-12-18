@@ -235,7 +235,7 @@ $("w-x").addEventListener("click", () => track("wallet_share"));
 $("w-csv").addEventListener("click", async (e) => {
   const b = e.currentTarget, address = b.dataset.address; b.setAttribute("aria-busy", "true"); b.textContent = "Preparing…";
   try {
-    const w = await call("/api/wallet", { address, all: true }), q = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const w = await call("/api/wallet", { address, all: true }), q = (v) => `"${String(v ?? "").replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`; // a leading = + - @ would run as a formula in a spreadsheet
     const lines = [["time_utc", "side", "token", "usd", "price", "best_same_minute_by_others", "worse_by_usd", "tx"].join(","), ...w.rows.map((r) => [new Date(r.ts * 1000).toISOString(), r.buying ? "buy" : "sell", r.symbol, r.usd.toFixed(2), r.price.toFixed(6), r.best?.toFixed(6) ?? "", r.extra.toFixed(4), r.tx].map(q).join(","))];
     const a = el("a", { href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })), download: `levelfill-${address.slice(0, 8)}-trades.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     b.textContent = `Downloaded ${w.rows.length} trades`; track("wallet_csv");
