@@ -3,13 +3,13 @@
 import { createWalletClient, custom, defineChain, hexToNumber } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-window.testWallet = ({ chainId, mode = "ok" } = {}) => {
+window.testWallet = ({ chainId, mode = "ok", rpcUrl = "/rpc" } = {}) => {
   const account = privateKeyToAccount(generatePrivateKey()), rpc = async (method, params = []) => {
-    const r = await (await fetch("/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json();
+    const r = await (await fetch(rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json();
     if (r.error) throw Object.assign(new Error(r.error.message), { code: r.error.code }); return r.result;
   };
   let current = "0x1"; const calls = [];
-  const chain = defineChain({ id: chainId, name: "test", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: ["/rpc"] } } });
+  const chain = defineChain({ id: chainId, name: "test", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } } });
   const client = createWalletClient({ account, chain, transport: custom({ request: ({ method, params }) => rpc(method, params) }) });
   const provider = {
     calls,

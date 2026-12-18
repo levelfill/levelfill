@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Levelfill on Robinhood Chain testnet</title>
+<meta name="description" content="Buy a test stock token on Robinhood Chain testnet with your own wallet. If another buyer got it cheaper in the same minute, the contract sends you the difference about 11 minutes later.">
+<link rel="canonical" href="https://levelfill.xyz/testnet">
+<meta property="og:title" content="Levelfill on Robinhood Chain testnet">
+<meta property="og:description" content="Buy with your own wallet on a public chain. Same minute, same best price, refunded by the contract.">
+<meta property="og:url" content="https://levelfill.xyz/testnet">
+<meta property="og:image" content="https://levelfill.xyz/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five buyers on hanging chains, all levelled to one price: same minute, same best price.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://levelfill.xyz/share.jpg">
+<link rel="icon" href="/icon.svg?v=1">
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/testnet.js?v=1"></script>
+</head>
+<body>
+<main class="report market testnet">
+  <a class="back" href="/">Levelfill</a>
+  <h1>Try it on a public chain</h1>
+  <p class="lede">The same contract as the demo, deployed on Robinhood Chain testnet, where nobody can stop or rewind the clock. You buy with your own wallet. If another buyer got the same token cheaper in the same minute, the contract sends you the difference about 11 minutes later, without another signature.</p>
+  <p class="fine" id="tn-state">Checking the testnet…</p>
+
+  <section class="card glass check-card" aria-labelledby="h-tn">
+    <h2 id="h-tn">Buy test NVDA</h2>
+    <div class="buy-row">
+      <label class="num field">Shares <select id="tn-shares"><option>1</option><option>2</option><option>3</option></select></label>
+      <button class="pill" type="button" id="tn-go" disabled>Buy with my wallet</button>
+    </div>
+    <p class="fine">Your wallet asks to add Robinhood Chain testnet, then to sign twice: allow USDG, and buy. We send the test gas and $10,000 of test USDG for free; both are worth nothing.</p>
+    <div class="wallets" id="tn-wallets" hidden></div>
+    <ol class="buy-steps" id="tn-steps" hidden>
+      <li data-step="chain">Connect, and switch to Robinhood Chain testnet</li>
+      <li data-step="fund">Get free test gas and test USDG</li>
+      <li data-step="approve">Allow the contract to take USDG</li>
+      <li data-step="quote">Wait for a fresh minute and get the dealer's quote</li>
+      <li data-step="fill">Buy</li>
+      <li data-step="refund">The minute closes, and the contract sends your refund</li>
+    </ol>
+    <div class="pc-out idle" id="tn-out" aria-live="polite"><p class="w-big" id="tn-big"></p><p class="w-why" id="tn-why"></p></div>
+  </section>
+
+  <section aria-labelledby="h-mine" id="tn-mine-box" hidden>
+    <h2 id="h-mine">Your testnet purchases</h2>
+    <ul class="tn-list" id="tn-mine"></ul>
+  </section>
+
+  <section aria-labelledby="h-why">
+    <h2 id="h-why">Why it takes 11 minutes</h2>
+    <p>After a minute ends, the contract waits 10 more minutes for anyone to report a cheaper price the dealer gave out that minute. Then it closes the minute and works out everyone's refund. On the demo page we fast-forward a private chain; here the clock is real.</p>
+    <p class="fine" id="tn-contract"></p>
+  </section>
+
+  <p class="fine">Test tokens only, nothing here is worth money. The contract is not audited. <a href="/how">How Levelfill works</a> · <a href="/report">Report a problem</a></p>
+</main>
+</body>
+</html>

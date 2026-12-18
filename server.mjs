@@ -12,6 +12,7 @@ import { ASK, K, amountOf, hex, preimage, seedOf } from "./offchain/chain.mjs";
 import { SLOT, WINDOW, GRACE, bookAbi, errorName, fillArgs } from "./offchain/book.mjs";
 import { toJson } from "./offchain/api.mjs";
 import { Arcus } from "./offchain/arcus.mjs";
+import { startTestnet } from "./offchain/testnet.mjs";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url)), PORT = Number(process.env.PORT ?? 3490), E18 = 10n ** 18n, BUYERS = 5, DATA = join(ROOT, process.env.DATA_DIR ?? "data");
 mkdirSync(DATA, { recursive: true });
@@ -37,6 +38,9 @@ const arcus = new Arcus({ client: mainnet, file: join(DATA, "arcus.json"), seed:
 let following = false;
 const follow = async () => { if (following) return; following = true; try { await arcus.update(); } catch (e) { log(`arcus: ${e.shortMessage ?? e.message}`); } finally { following = false; } };
 follow(); setInterval(follow, 300_000).unref();
+
+/* ---- Robinhood Chain testnet: off unless data/testnet-keys.json exists (made on the server) ---- */
+const testnet = await startTestnet({ dataDir: DATA, refFor: async () => BigInt(price.ref), log }).catch((e) => { log(`testnet: ${e.shortMessage ?? e.message}`); return null; });
 
 /* ---- the private chain ---- */
 const CHAIN_ID = Number(process.env.LOCAL_CHAIN_ID ?? 466_390);
@@ -202,7 +206,7 @@ async function served(path, depth = 0) {
   if (data !== null) { if (recent.size > 500) recent.clear(); recent.set(path, { at: performance.now(), data }); } // misses are not kept: random paths cannot grow it
   return data;
 }
-const PAGES = { "/report": "/report.html", "/how": "/how.html", "/market": "/market.html" };
+const PAGES = { "/report": "/report.html", "/how": "/how.html", "/market": "/market.html", "/testnet": "/testnet.html" };
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/; let marketCache = null; // pages with a clean address
 const packed = new Map(), TEXTY = /^(text\/|application\/(json|manifest)|image\/svg)/;
 /** Brotli or gzip, made once per version of a file. */
@@ -239,6 +243,7 @@ const server = createServer(async (req, res) => {
     if (pathname === "/health") return json(lastOk ? 200 : 503, { ok: lastOk, price: { live: price.live, updatedAt: price.updatedAt }, waiting });
     if (pathname === "/api/latest") return json(200, latest);
     if (pathname === "/api/gaps") return json(200, arcus.summary);
+    if (pathname === "/api/testnet") return json(200, testnet ? testnet.info() : { ready: false, reason: "The testnet is not set up on this server." });
     if (pathname === "/api/market") { // free and open to any site: real Robinhood Chain trades, read only
       if (!marketCache || Date.now() - marketCache.at > 30_000) marketCache = { at: Date.now(), data: await arcus.market() };
       return res.writeHead(200, { ...HEADERS, "content-type": "application/json", "cache-control": "public, max-age=30", "access-control-allow-origin": "*" }).end(toJson(marketCache.data));
@@ -262,6 +267,16 @@ const server = createServer(async (req, res) => {
          polling = pathname === "/api/trade/status", heavy = pathname === "/api/run" || pathname === "/api/cheat", key = `${polling ? "poll" : heavy}${ip}`, n = (hits.get(key) ?? 0) + 1; hits.set(key, n); if (n > (polling ? 240 : 60)) return json(429, { error: "That is a lot of runs. Wait a minute and try again." });
       const b = await body(req, pathname === "/api/report" ? 24_576 : 1024); // a report of full fields with escaped newlines fits
       if (pathname === "/api/report") return json(...await report(ip, b));
+      if (pathname.startsWith("/api/testnet/")) { // a real public chain: every call here spends the server's test ether
+        if (!testnet?.info().ready) return json(503, { error: "The testnet is not open yet. Try again soon." });
+        if (typeof b?.taker !== "string" || !ADDRESS.test(b.taker)) return json(400, { error: "That is not a wallet address." });
+        if (pathname === "/api/testnet/status") return json(200, testnet.status(b.taker));
+        const k = `tn${ip}`, n = (hits.get(k) ?? 0) + 1; hits.set(k, n); if (n > 6) return json(429, { error: "Too many tries this minute. Wait a moment." });
+        try {
+          if (pathname === "/api/testnet/fund") return json(200, await testnet.fund(b.taker, ip));
+          if (pathname === "/api/testnet/quote") { if (!int(b.shares, 1, 5)) return json(400, { error: "Pick 1 to 5 shares." }); return json(200, await testnet.quote(b.taker, b.shares)); }
+        } catch (e) { if (e.status) return json(e.status, { error: e.message }); log(`testnet: ${e.shortMessage ?? e.message}`); return json(502, { error: "The testnet did not answer in time. Press again in a minute." }); }
+      }
       if (pathname === "/api/price") { // is a price I was offered in line with what others just paid?
         if (typeof b?.token !== "string" || !ADDRESS.test(b.token) || !["buy", "sell"].includes(b.side) || !(typeof b.price === "number" && b.price > 0 && b.price < 1e9)) return json(400, { error: "Pick a token, buy or sell, and a price above zero." });
         return json(200, arcus.check(b.token, b.side === "buy", b.price));

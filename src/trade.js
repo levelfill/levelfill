@@ -17,7 +17,7 @@ export class WalletTrade {
     try { await this.req("wallet_switchEthereumChain", [{ chainId: id }]); }
     catch (e) {
       if (e?.code !== 4902 && e?.data?.originalError?.code !== 4902 && !/unrecognized|not added|unknown chain/i.test(e?.message ?? "")) throw e;
-      await this.req("wallet_addEthereumChain", [{ chainId: id, chainName: this.chain.name, rpcUrls: [new URL(this.chain.rpc, location.href).href], nativeCurrency: { name: "Test ether", symbol: "ETH", decimals: 18 } }]);
+      await this.req("wallet_addEthereumChain", [{ chainId: id, chainName: this.chain.name, rpcUrls: [new URL(this.chain.rpc, location.href).href], ...(this.chain.explorer && { blockExplorerUrls: [this.chain.explorer] }), nativeCurrency: { name: "Test ether", symbol: "ETH", decimals: 18 } }]);
     }
     if ((await this.req("eth_chainId")) !== id) throw new Error("Your wallet is still on another network. Switch it to the Levelfill test chain and try again.");
   }
@@ -58,6 +58,11 @@ export class WalletTrade {
     onStep("fill");
     const args = { maker: q.maker, side: q.side, depth: q.depth, preimage: q.preimage, taker: q.taker, size: q.size, nonce: BigInt(q.nonce), leaf: { ...q.leaf, capAsk: BigInt(q.leaf.capAsk), capBid: BigInt(q.leaf.capBid) }, proof: q.proof, signature: q.signature };
     return this.send(c.book, encodeFunctionData({ abi: c.abi, functionName: "fill", args: [args, q.price] }), "The purchase");
+  }
+  /** Lets the book take USDG, once, before any quote: on a real clock the quote's minute should go to the purchase. */
+  async allow(amount) {
+    const c = this.chain; if ((await this.read(c.usdg, erc20Abi, "allowance", [this.me, c.book])) >= amount) return false;
+    await this.send(c.usdg, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [c.book, maxUint256] }), "Allowing USDG"); return true;
   }
   owed(slot) { return this.read(this.chain.book, this.chain.abi, "pendingRebate", [this.chain.maker, BigInt(slot), ASK, this.me]); }
   claim(slot) { return this.send(this.chain.book, encodeFunctionData({ abi: this.chain.abi, functionName: "claimRebate", args: [this.chain.maker, BigInt(slot), ASK, this.me] }), "Collecting the refund"); }

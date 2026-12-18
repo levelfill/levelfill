@@ -153,3 +153,6 @@ html:not(.gl) .tube .tag::after { content: ""; position: absolute; left: 50%; bo
 .m-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; } .m-find { min-width: min(280px, 100%); }
 .market code { font: 500 15px ui-monospace, Consolas, monospace; color: var(--gold); overflow-wrap: anywhere; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 900px) { .pc-row { grid-template-columns: minmax(0, 1fr); } .market .pill { justify-self: stretch; } .m-table td small { display: inline; margin-left: 6px; } }
+/* testnet page */
+.tn-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; } .tn-list li { padding: 12px 0; border-bottom: 1px solid var(--line); } .tn-list a, .testnet .buy-steps a, #tn-contract a { color: var(--gold); overflow-wrap: anywhere; }
+.testnet .buy-row { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; margin: 8px 0 12px; } .testnet .pill:disabled { opacity: .5; cursor: not-allowed; } .testnet .buy-steps small { display: block; color: var(--soft); }
