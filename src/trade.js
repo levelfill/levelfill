@@ -13,13 +13,14 @@ export class WalletTrade {
   /** Moves the wallet to the test chain, and adds it first if the wallet has never seen it. */
   async useChain() {
     const id = numberToHex(this.chain.chainId);
-    if ((await this.req("eth_chainId")) === id) return;
+    const on = async () => Number(await this.req("eth_chainId")) === this.chain.chainId; // some wallets answer "0xB626" or a number
+    if (await on()) return;
     try { await this.req("wallet_switchEthereumChain", [{ chainId: id }]); }
     catch (e) {
       if (e?.code !== 4902 && e?.data?.originalError?.code !== 4902 && !/unrecognized|not added|unknown chain/i.test(e?.message ?? "")) throw e;
       await this.req("wallet_addEthereumChain", [{ chainId: id, chainName: this.chain.name, rpcUrls: [new URL(this.chain.rpc, location.href).href], ...(this.chain.explorer && { blockExplorerUrls: [this.chain.explorer] }), nativeCurrency: { name: "Test ether", symbol: "ETH", decimals: 18 } }]);
     }
-    if ((await this.req("eth_chainId")) !== id) throw new Error("Your wallet is still on another network. Switch it to the Levelfill test chain and try again.");
+    if (!(await on())) throw new Error("Your wallet is still on another network. Switch it to the Levelfill test chain and try again.");
   }
 
   async read(address, abi, functionName, args) {
@@ -62,7 +63,9 @@ export class WalletTrade {
   /** Lets the book take USDG, once, before any quote: on a real clock the quote's minute should go to the purchase. */
   async allow(amount) {
     const c = this.chain; if ((await this.read(c.usdg, erc20Abi, "allowance", [this.me, c.book])) >= amount) return false;
-    await this.send(c.usdg, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [c.book, maxUint256] }), "Allowing USDG"); return true;
+    await this.send(c.usdg, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [c.book, maxUint256] }), "Allowing USDG");
+    if ((await this.read(c.usdg, erc20Abi, "allowance", [this.me, c.book])) < amount) throw new Error("Your wallet allowed less USDG than a purchase needs. Press again and keep the amount the wallet suggests.");
+    return true;
   }
   owed(slot) { return this.read(this.chain.book, this.chain.abi, "pendingRebate", [this.chain.maker, BigInt(slot), ASK, this.me]); }
   claim(slot) { return this.send(this.chain.book, encodeFunctionData({ abi: this.chain.abi, functionName: "claimRebate", args: [this.chain.maker, BigInt(slot), ASK, this.me] }), "Collecting the refund"); }

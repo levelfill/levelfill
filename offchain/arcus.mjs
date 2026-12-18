@@ -82,7 +82,7 @@ export class Arcus {
     const ts = this.data.fills.map(trade).filter((t) => t && t.token === token && t.buying === buying && t.ts > this.data.upTo - 86400).sort((a, b) => b.ts - a.ts).slice(0, count);
     if (!ts.length) return { trades: 0, to: Math.round(this.data.upTo) };
     const p = ts.map((t) => t.price).sort((a, b) => a - b), median = p[p.length >> 1], last = ts[0], minutes = Math.max(1, Math.ceil((this.data.upTo - ts.at(-1).ts) / 60));
-    const better = price ? ts.filter((t) => (buying ? t.price < price - 0.005 : t.price > price + 0.005)).length : null; // half a cent counts as the same price
+    const better = price ? ts.filter((t) => (buying ? t.price < price * (1 - 2e-4) : t.price > price * (1 + 2e-4))).length : null; // within 0.02% counts as the same price, as on the page
     return { trades: ts.length, minutes, low: p[0], median, high: p.at(-1), last: { price: last.price, ts: Math.round(last.ts), tx: last.tx }, better, vsMedianBps: price ? +((price / median - 1) * 1e4 * (buying ? 1 : -1)).toFixed(2) : null, to: Math.round(this.data.upTo) };
   }
   async symbol(token) {

@@ -17,14 +17,15 @@ async (page) => {
   {
     const { c, p, wallet } = await open(1440, 900, "ok"), t = Date.now(); out.wallet = wallet;
     await p.click("#tn-go"); await settled(p); out.buy = { ...(await read(p)), ms: Date.now() - t };
-    await p.waitForTimeout(17000); out.afterPoll = (await read(p)).big; // the page checks for the refund 15 s after the purchase
+    out.btn = await p.evaluate(() => ({ text: document.querySelector("#tn-go").textContent, disabled: document.querySelector("#tn-go").disabled })); // free again right after the purchase
+    await p.waitForTimeout(17000); out.afterPoll = (await read(p)).big; out.list = await p.evaluate(() => [...document.querySelectorAll("#tn-mine li")].map((l) => l.textContent.slice(0, 90))); // the page checks for the refund 15 s after the purchase
     await p.screenshot({ path: `${D}1440-16-testnet.png` });
     await p.addScriptTag({ url: "/__axe.js" }); out.axe1440 = await p.evaluate(async () => (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] })).violations.map((v) => `${v.id}: ${v.nodes.length} ${v.nodes[0]?.target}`));
     await c.close();
   }
   {
     const { c, p } = await open(375, 812, "reject-fill");
-    await p.click("#tn-go"); await settled(p); out.no = await read(p); out.over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    await p.click("#tn-go"); await settled(p); out.no = await read(p); await p.waitForTimeout(16000); out.noList = await p.evaluate(() => [...document.querySelectorAll("#tn-mine li")].length); // a purchase said no to is not listed out.over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     await p.screenshot({ path: `${D}375-16-testnet-no.png`, fullPage: true });
     await p.addScriptTag({ url: "/__axe.js" }); out.axe375 = await p.evaluate(async () => (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] })).violations.map((v) => `${v.id}: ${v.nodes.length} ${v.nodes[0]?.target}`));
     await c.close();

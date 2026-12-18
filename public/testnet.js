@@ -24,13 +24,15 @@ async function load() {
   if (!info.ready) setTimeout(load, 15_000);
 }
 
+// refund: null when someone else claimed it for you (still paid to you) or when closing the minute kept failing
+const paidText = (p) => (p.failed ? "the refund could not be sent; report it and we will look" : p.refund === null ? "refund sent to your wallet" : BigInt(p.refund) > 0n ? `${usd(p.refund)} refunded` : "you had the best price");
 /** Purchases waiting to close, and refunds already sent, for the wallet this browser used last. */
 async function mine(address) {
   if (!address || !info?.ready) return null;
   const s = await call("/api/testnet/status", { taker: address }).catch(() => null); if (!s) return null;
   const now = Date.now() / 1000, rows = [
-    ...s.waiting.map((w) => el("li", {}, `Minute ending ${clock((w.slot + 1) * 60)}: refund due around ${clock(w.refundAt)}`, el("small", { textContent: now < w.refundAt ? ` (in ${Math.max(1, Math.ceil((w.refundAt - now) / 60))} min)` : " (any moment now)" }))),
-    ...s.paid.map((p) => el("li", {}, `Minute ending ${clock((p.slot + 1) * 60)}: `, el("b", { textContent: BigInt(p.refund) > 0n ? `${usd(p.refund)} refunded` : "you had the best price" }), " · ", txLink(p.tx))),
+    ...s.waiting.filter((w) => w.bought).map((w) => el("li", {}, `Minute ending ${clock((w.slot + 1) * 60)}: refund due around ${clock(w.refundAt)}`, el("small", { textContent: now < w.refundAt ? ` (in ${Math.max(1, Math.ceil((w.refundAt - now) / 60))} min)` : " (any moment now)" }))),
+    ...s.paid.map((p) => el("li", {}, `Minute ending ${clock((p.slot + 1) * 60)}: `, el("b", { textContent: paidText(p) }), ...(p.tx ? [" · ", txLink(p.tx)] : []))),
   ];
   $("tn-mine-box").hidden = !rows.length; $("tn-mine").replaceChildren(...rows); return s;
 }
@@ -42,6 +44,23 @@ function pickWallet(go) {
   const here = location.href.split("#")[0], bare = here.replace(/^https?:\/\//, ""), phone = matchMedia("(pointer: coarse)").matches;
   say("No wallet found in this browser.", phone ? "On a phone, open this page inside your wallet app's browser:" : "Install a wallet such as MetaMask, OKX Wallet or Rabby, reload this page, and press the button again.");
   if (phone) { box.replaceChildren(...[["MetaMask", `https://metamask.app.link/dapp/${bare}`], ["OKX Wallet", `okx://wallet/dapp/url?dappUrl=${encodeURIComponent(here)}`]].map(([name, href]) => el("a", { className: "pill ghost", href, textContent: `Open in ${name}` }))); box.hidden = false; }
+}
+
+/** Waits for one purchase's refund while the page stays open, without holding the button; stops when it is paid,
+ * when the server no longer lists the minute, or 15 minutes after it was due. */
+async function watchRefund(address, t, price) {
+  for (;;) {
+    await pause(15_000);
+    const s = await mine(address); if (!s) { if (Date.now() / 1000 > t.refundAt + 900) break; continue; }
+    const paid = s.paid.find((p) => p.slot === t.slot);
+    if (paid) {
+      if (paid.failed || paid.refund === null) { step("refund", paid.failed ? "fail" : "done", paidText(paid)); return; }
+      step("refund", "done", ["Sent: ", txLink(paid.tx, usd(paid.refund)), "."]);
+      say(`The contract sent you ${usd(paid.refund)}.`, [`You paid ${usd(price)} and end at ${usd(price - BigInt(paid.refund))}, the best price anyone got that minute. `, txLink(paid.tx, "See the refund")]); return;
+    }
+    if (!s.waiting.some((x) => x.slot === t.slot) || Date.now() / 1000 > t.refundAt + 900) break;
+  }
+  step("refund", "fail", "Taking longer than it should. Check your wallet's USDG, or report it.");
 }
 
 async function buyWith(provider) {
@@ -68,10 +87,7 @@ async function buyWith(provider) {
     at = "refund"; step("refund", "now", `Due around ${clock(t.refundAt)}. You can close this page: the contract sends it to your wallet either way.`);
     say(each < perShare ? `The contract will send you about ${usd((perShare - each) * BigInt(shares))} around ${clock(t.refundAt)}.` : "You got the best price this minute.",
       [`You paid ${usd(perShare)} a share; ${other.name} paid ${usd(each)} a share from the same dealer, in the same minute. When the minute closes, everyone ends at the best price.`]);
-    for (;;) { // waits for the refund, if the page stays open
-      await pause(15_000); const s = await mine(w.me), paid = s?.paid.find((p) => p.slot === t.slot);
-      if (paid) { step("refund", "done", ["Sent: ", txLink(paid.tx, usd(paid.refund)), "."]); say(`The contract sent you ${usd(paid.refund)}.`, [`You paid ${usd(q.price)} and end at ${usd(q.price - BigInt(paid.refund))}, the best price anyone got that minute. `, txLink(paid.tx, "See the refund")]); break; }
-    }
+    watchRefund(w.me, t, q.price);
   } catch (e) {
     step(at, "fail");
     const no = e?.code === 4001 || e?.code === "ACTION_REJECTED" || /reject|denied|cancel/i.test(e?.message ?? ""), late = /WrongSlot|minute turned/i.test(e?.message ?? "") || (at === "fill" && ends && Date.now() / 1000 >= ends);

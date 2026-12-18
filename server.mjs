@@ -245,8 +245,8 @@ const server = createServer(async (req, res) => {
     if (pathname === "/api/gaps") return json(200, arcus.summary);
     if (pathname === "/api/testnet") return json(200, testnet ? testnet.info() : { ready: false, reason: "The testnet is not set up on this server." });
     if (pathname === "/api/market") { // free and open to any site: real Robinhood Chain trades, read only
-      if (!marketCache || Date.now() - marketCache.at > 30_000) marketCache = { at: Date.now(), data: await arcus.market() };
-      return res.writeHead(200, { ...HEADERS, "content-type": "application/json", "cache-control": "public, max-age=30", "access-control-allow-origin": "*" }).end(toJson(marketCache.data));
+      if (!marketCache || Date.now() - marketCache.at > 30_000) { const data = arcus.market(); marketCache = { at: Date.now(), data }; data.catch(() => { if (marketCache?.data === data) marketCache = null; }); } // the promise is shared: no stampede
+      return res.writeHead(200, { ...HEADERS, "content-type": "application/json", "cache-control": "public, max-age=30", "access-control-allow-origin": "*" }).end(toJson(await marketCache.data));
     }
     if (pathname === "/api/chain") return json(200, CHAIN);
     if (pathname === "/rpc") { // wallets call this from their own background page, so it is open to any origin
@@ -270,12 +270,12 @@ const server = createServer(async (req, res) => {
       if (pathname.startsWith("/api/testnet/")) { // a real public chain: every call here spends the server's test ether
         if (!testnet?.info().ready) return json(503, { error: "The testnet is not open yet. Try again soon." });
         if (typeof b?.taker !== "string" || !ADDRESS.test(b.taker)) return json(400, { error: "That is not a wallet address." });
-        if (pathname === "/api/testnet/status") return json(200, testnet.status(b.taker));
+        if (pathname === "/api/testnet/status") return json(200, await testnet.status(b.taker));
         const k = `tn${ip}`, n = (hits.get(k) ?? 0) + 1; hits.set(k, n); if (n > 6) return json(429, { error: "Too many tries this minute. Wait a moment." });
         try {
           if (pathname === "/api/testnet/fund") return json(200, await testnet.fund(b.taker, ip));
           if (pathname === "/api/testnet/quote") { if (!int(b.shares, 1, 5)) return json(400, { error: "Pick 1 to 5 shares." }); return json(200, await testnet.quote(b.taker, b.shares)); }
-        } catch (e) { if (e.status) return json(e.status, { error: e.message }); log(`testnet: ${e.shortMessage ?? e.message}`); return json(502, { error: "The testnet did not answer in time. Press again in a minute." }); }
+        } catch (e) { if (e.public) return json(e.status, { error: e.message }); log(`testnet: ${e.shortMessage ?? e.message}`); return json(502, { error: "The testnet did not answer in time. Press again in a minute." }); }
       }
       if (pathname === "/api/price") { // is a price I was offered in line with what others just paid?
         if (typeof b?.token !== "string" || !ADDRESS.test(b.token) || !["buy", "sell"].includes(b.side) || !(typeof b.price === "number" && b.price > 0 && b.price < 1e9)) return json(400, { error: "Pick a token, buy or sell, and a price above zero." });
