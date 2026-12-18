@@ -36,3 +36,14 @@ An external audit is still needed before mainnet.
 8. `PlayToken.mint` was open to anyone through `/rpc`, so the supply could be pushed to the uint256 limit and no visitor could be given play money again. Only the deployer (the server) can mint now (`NotMinter`).
 9. Anyone could cancel another visitor's open purchase by sending that wallet's address to `/api/trade`. Only the visitor who opened a minute can close it early now, and the status answer no longer includes who opened it.
 10. Anyone can finalize a minute or claim a buyer's rebate through `/rpc` just before the server does (the rebate still goes to the buyer). The server now reads the outcome instead of failing the run.
+
+## Second internal review (18 Dec 2026, after launch)
+
+Nothing above low severity. Contract checks that held: bond accounting (locked exposure covers fines plus the pool), quote signatures and the leaf position, report and finalize windows, overflow bounds, reentrancy, per-minute seeds, and fills pulling only from the sender. Fixed in the site:
+
+11. While a buyer's minute is held, `/rpc` takes transactions only from that buyer: each relayed transaction mines a block and moves the clock, so strangers could push the minute past its end.
+12. A buyer's status is answered only to the visitor who opened it.
+13. At most three purchases may be open or starting at once, so nobody can fill the line with holds.
+14. The page cache no longer keeps misses and is bounded; the public folder check includes the path separator.
+
+Known and accepted: anyone can name any wallet in `/api/trade`; a stranger who does so keeps that wallet waiting for up to two minutes. A signed request would stop it, at the cost of one more wallet prompt.

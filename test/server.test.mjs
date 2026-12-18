@@ -8,7 +8,7 @@ import { verifyQuote } from "../offchain/chain.mjs";
 const PORT = 3491, U = `http://127.0.0.1:${PORT}`; let proc, visitor = 0;
 const post = async (path, body, type = "application/json") => { const r = await fetch(U + path, { method: "POST", headers: { "content-type": type, "x-real-ip": `10.0.0.${visitor++ % 250}` }, body: typeof body === "string" ? body : JSON.stringify(body) }); return { code: r.status, body: await r.json() }; };
 before(async () => {
-  proc = spawn(process.execPath, [fileURLToPath(new URL("../server.mjs", import.meta.url))], { env: { ...process.env, PORT, DATA_DIR: "data/test" }, stdio: "ignore" });
+  proc = spawn(process.execPath, [fileURLToPath(new URL("../server.mjs", import.meta.url))], { env: { ...process.env, PORT, DATA_DIR: "data/test", TRADE_HOLD_MS: "4000" }, stdio: "ignore" });
   for (let i = 0; i < 80; i++) { try { if ((await fetch(U + "/health")).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 250)); } throw new Error("the server did not start");
 });
 after(() => proc.kill());
@@ -46,4 +46,19 @@ test("12 people at once: everyone gets an answer or a clear 'busy'", async () =>
 test("tricks leave nothing locked in the deposit", async () => {
   const locked = []; for (let i = 0; i < 6; i++) { locked.push((await post("/api/cheat", { kind: "bond" })).body.locked); await post("/api/cheat", { kind: "bonus" }); }
   assert.ok(Number(locked[0]) > 0); assert.ok(Number(locked.at(-1)) <= Number(locked[0]) * 1.05, `locked grew: ${locked}`);
+});
+
+// A wallet purchase holds the test chain: strangers can neither read it, nor move the clock under it, nor fill the line.
+import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
+const as = async (ip, path, body) => { const r = await fetch(U + path, { method: "POST", headers: { "content-type": "application/json", "x-real-ip": ip }, body: JSON.stringify(body) }); return { code: r.status, body: await r.json() }; };
+test("a held minute belongs to the visitor who opened it", async () => {
+  const chain = await (await fetch(U + "/api/chain")).json(), me = privateKeyToAccount(generatePrivateKey()), stranger = privateKeyToAccount(generatePrivateKey());
+  assert.equal((await as("10.7.0.1", "/api/trade", { taker: me.address, shares: 1 })).code, 200);
+  assert.equal((await as("10.7.0.2", "/api/trade/status", { taker: me.address })).code, 404, "a stranger reads the status");
+  const mine = await as("10.7.0.1", "/api/trade/status", { taker: me.address }); assert.equal(mine.code, 200); assert.equal(mine.body.status, "open"); assert.equal(mine.body.ip, undefined);
+  const raw = await stranger.signTransaction({ chainId: chain.chainId, to: stranger.address, value: 0n, gas: 21000n, maxFeePerGas: 10n ** 10n, maxPriorityFeePerGas: 1n, nonce: 0 });
+  const sent = await fetch(U + "/rpc", { method: "POST", headers: { "content-type": "application/json", "x-real-ip": "10.7.0.2" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_sendRawTransaction", params: [raw] }) }).then((r) => r.json());
+  assert.match(sent.error?.message ?? "", /Someone is buying/, "a stranger's transaction moved the clock during the hold");
+  const others = await Promise.all(["10.7.0.3", "10.7.0.4", "10.7.0.5"].map((ip) => as(ip, "/api/trade", { taker: privateKeyToAccount(generatePrivateKey()).address, shares: 1 })));
+  assert.ok(others.some((r) => r.code === 503), `nobody was told the line is full: ${others.map((r) => r.code)}`);
 });

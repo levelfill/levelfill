@@ -2,11 +2,11 @@
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { readFile, appendFile, stat } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import zlib, { brotliCompressSync, gzipSync } from "node:zlib";
-import { createPublicClient, http, parseAbi } from "viem";
+import { createPublicClient, http, parseAbi, recoverTransactionAddress } from "viem";
 import { startLocal, REF } from "./offchain/local.mjs";
 import { ASK, K, amountOf, hex, preimage, seedOf } from "./offchain/chain.mjs";
 import { SLOT, WINDOW, GRACE, bookAbi, errorName, fillArgs } from "./offchain/book.mjs";
@@ -113,13 +113,13 @@ async function settle(s) {
 /* ---- a visitor's own wallet: real transactions on the test chain ---- */
 // The visitor signs approve, fill and claimRebate. The server only quotes, adds two other buyers to the same minute and
 // closes the minute. While the visitor's wallet is open the chain clock is held: no other job can warp it.
-const HOLD = 120_000, trades = new Map(), byIp = new Map(), sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const HOLD = Number(process.env.TRADE_HOLD_MS ?? 120_000), trades = new Map(), byIp = new Map(), sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const OTHERS = [{ name: "Buyer 2", depth: 4 }, { name: "Buyer 3", depth: 40 }]; // Buyer 3 has a better deal with the dealer
 const tradeAbi = bookAbi.filter((x) => ["fill", "claimRebate", "pendingRebate", "positions", "roots", "refs", "used", "Filled", "Claimed"].includes(x.name) || x.type === "error");
 const CHAIN = { chainId: CHAIN_ID, name: "Levelfill test chain", rpc: "/rpc", book: net.address, base: net.aapl, usdg: net.usdg, maker: me, abi: tradeAbi };
 function startTrade(ip, taker, shares) {
   let tell; const quoted = new Promise((ok, no) => { tell = { ok, no }; });
-  const key = taker.toLowerCase(), st = { status: "starting", shares, ip }; trades.set(key, st); byIp.set(ip, st);
+  const key = taker.toLowerCase(), st = { status: "starting", shares, ip, taker: key }; trades.set(key, st); byIp.set(ip, st);
   fair(ip, async () => {
     const size = BigInt(shares) * E18; let s;
     try {
@@ -152,6 +152,12 @@ async function relay(msg, ip) {
     if (!RPC.has(m.method)) return { jsonrpc: "2.0", id: m.id ?? null, error: { code: -32601, message: `${m.method} is not open on this test chain` } };
     if (m.method === "eth_accounts") return { jsonrpc: "2.0", id: m.id ?? null, result: [] };
     if (m.method === "eth_sendRawTransaction") { const k = `tx${ip}`, n = (hits.get(k) ?? 0) + 1; hits.set(k, n); if (n > 20) return { jsonrpc: "2.0", id: m.id ?? null, error: { code: -32005, message: "Too many transactions this minute" } }; }
+    // each transaction mines a block and moves the clock a second, so while a buyer's minute is held only that buyer may send
+    if (m.method === "eth_sendRawTransaction" && waiting > 0) {
+      const holders = new Set([...trades.values()].filter((t) => t.status === "open").map((t) => t.taker));
+      const from = await recoverTransactionAddress({ serializedTransaction: m.params?.[0] }).then((a) => a.toLowerCase(), () => null);
+      if (!holders.has(from)) return { jsonrpc: "2.0", id: m.id ?? null, error: { code: -32005, message: "Someone is buying on the test chain right now. Send this again in a minute." } };
+    }
     const r = await fetch(net.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: m.id ?? null, method: m.method, params: m.params ?? [] }) });
     return r.json();
   };
@@ -174,13 +180,13 @@ const count = (name) => { const d = new Date().toISOString().slice(0, 10); (coun
 const saveCounts = () => { try { const f = join(DATA, "counts.json"); writeFileSync(f + ".tmp", JSON.stringify(counts)); renameSync(f + ".tmp", f); } catch (e) { log(`counts: ${e.message}`); } }; setInterval(saveCounts, 30_000).unref();
 
 /* ---- http ---- */
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".txt": "text/plain", ".xml": "application/xml", ".webmanifest": "application/manifest+json" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".txt": "text/plain", ".xml": "application/xml", ".webmanifest": "application/manifest+json" };
 const HEADERS = { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "permissions-policy": "camera=(), microphone=(), geolocation=()" };
 const NOBLE = /^\/vendor\/(sha3|utils|_u64)\.js$/, hits = new Map(); setInterval(() => hits.clear(), 60_000).unref();
 async function asset(path) {
   if (path === "/chain.mjs") return (await readFile(join(ROOT, "offchain/chain.mjs"), "utf8")).replaceAll("@noble/hashes/", "/vendor/");
   if (NOBLE.test(path)) return readFile(join(ROOT, "node_modules/@noble/hashes", path.slice(8)));
-  const file = normalize(join(ROOT, "public", path === "/" ? "index.html" : path)); if (!file.startsWith(join(ROOT, "public"))) return null;
+  const file = normalize(join(ROOT, "public", path === "/" ? "index.html" : path)); if (!file.startsWith(join(ROOT, "public") + sep)) return null; // the separator keeps a sibling such as public2/ out
   return readFile(file);
 }
 /** A file as it is sent: each "/x.js?v=…" inside it is rewritten to a hash of x.js as sent, so nobody bumps versions by hand. */
@@ -193,7 +199,8 @@ async function served(path, depth = 0) {
     for (const [, ref] of text.matchAll(VERSIONED)) if (!(ref in hashes)) { const d = await served(ref, depth + 1).catch(() => null); hashes[ref] = d === null ? "0" : createHash("sha1").update(d).digest("hex").slice(0, 10); }
     data = Buffer.from(text.replace(VERSIONED, (_, ref) => `${ref}?v=${hashes[ref]}`));
   }
-  recent.set(path, { at: performance.now(), data }); return data;
+  if (data !== null) { if (recent.size > 500) recent.clear(); recent.set(path, { at: performance.now(), data }); } // misses are not kept: random paths cannot grow it
+  return data;
 }
 const PAGES = { "/report": "/report.html", "/how": "/how.html" }; // pages with a clean address
 const packed = new Map(), TEXTY = /^(text\/|application\/(json|manifest)|image\/svg)/;
@@ -264,6 +271,7 @@ const server = createServer(async (req, res) => {
         if (typeof b?.taker !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.taker) || !int(b.shares, 1, 5)) return json(400, { error: "Send a wallet address and 1 to 5 shares." });
         // one open minute per wallet and per visitor: a new one closes the old, so nobody can hold the chain clock for long
         const mine = [trades.get(b.taker.toLowerCase()), byIp.get(ip)].filter(Boolean);
+        if ([...trades.values()].filter((t) => t.status === "starting" || t.status === "open").length >= 3) return json(503, { error: "Three people are buying right now. Try again in two minutes." }); // nobody can fill the line with holds
         if (mine.some((t) => t.status === "starting")) return json(409, { error: "You are already getting a price. Wait a few seconds." });
         // only the visitor who opened a minute can close it early: anyone else naming that wallet waits for it to end
         if (mine.some((t) => t.status === "open" && t.ip !== ip)) return json(409, { error: "This wallet already has a minute open. Try again in two minutes." });
@@ -272,7 +280,7 @@ const server = createServer(async (req, res) => {
       }
       if (pathname === "/api/trade/status") {
         if (typeof b?.taker !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.taker)) return json(400, { error: "Send a wallet address." });
-        const st = trades.get(b.taker.toLowerCase()); if (!st) return json(404, { error: "No minute for this wallet." });
+        const st = trades.get(b.taker.toLowerCase()); if (!st || st.ip !== ip) return json(404, { error: "No minute for this wallet." }); // only the visitor who opened it
         const { ip: _ip, cancel: _cancel, ...shown } = st; return json(200, { ...shown, waiting }); // never echo who opened it
       }
       if (pathname === "/api/cheat") { if (!Object.hasOwn(CHEATS, b?.kind ?? "")) return json(400, { error: "Unknown trick." }); return json(200, await fair(ip, () => runCheat(b.kind))); }

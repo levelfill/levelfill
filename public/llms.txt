@@ -1,0 +1,8 @@
+# Levelfill
+
+> A contract for buying stock tokens where everyone who buys from the same seller in the same minute ends at the same best price: whoever paid more gets the difference back from the seller's deposit. Unaudited prototype; purchases use play money on a test chain.
+
+- [Home and live demo](https://levelfill.xyz/)
+- [How it works, in plain words](https://levelfill.xyz/how)
+- [Report a problem](https://levelfill.xyz/report)
+- [security.txt](https://levelfill.xyz/.well-known/security.txt)

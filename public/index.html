@@ -4,19 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Levelfill: same minute, same best price for stock tokens</title>
-<meta name="description" content="A trading contract for stock tokens. When a cheaper price reaches the contract, everyone who bought from that dealer in the same minute gets the difference back. Try it with play money, then buy one from your own wallet on the test chain.">
+<meta name="description" content="When a cheaper price reaches the contract, everyone who bought from that seller in the same minute gets the difference back. Try it with play money, or check your real trades.">
 <meta name="theme-color" content="#05070d">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="manifest" href="/site.webmanifest">
 <meta property="og:title" content="Same minute, same best price">
 <meta property="og:description" content="When a cheaper price reaches the contract, everyone who bought that minute gets the difference back.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://levelfill.xyz/share.png">
+<meta property="og:image" content="https://levelfill.xyz/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five buyers on hanging chains, all levelled to one price: same minute, same best price.">
 <meta property="og:url" content="https://levelfill.xyz/">
 <meta property="og:site_name" content="Levelfill">
 <link rel="canonical" href="https://levelfill.xyz/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Levelfill","url":"https://levelfill.xyz/","applicationCategory":"FinanceApplication","operatingSystem":"Any","description":"A contract for buying stock tokens where everyone who buys in the same minute ends at the same best price: whoever paid more gets the difference back from the seller's deposit. Also checks real Robinhood Chain trades against everyone else's in the same minute.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Same minute, same best price">
+<meta name="twitter:description" content="When a cheaper price reaches the contract, everyone who bought that minute gets the difference back.">
+<meta name="twitter:image" content="https://levelfill.xyz/share.jpg">
 <link rel="icon" href="/icon.svg?v=28" type="image/svg+xml">
 <link rel="preload" href="/fonts/imbue.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/schibsted.woff2" as="font" type="font/woff2" crossorigin>
@@ -123,7 +129,7 @@
     <div class="hang" data-hang="five" data-hide="1" data-dim="1" data-ray="0.3"></div>
     <div class="split">
       <h2 id="h-data">We measured the problem first. It is small.</h2>
-      <p class="lede" id="data-text"></p>
+      <p class="lede" id="data-text">In the real Arcus trades we read on Robinhood Chain, buyers of the same token in the same minute usually paid within about a hundredth of a percent of each other.</p>
     </div>
     <div class="card glass">
       <div class="dots"><canvas id="dots" role="img" aria-label=""></canvas><p class="dot-tip" id="dot-tip" role="status"></p></div>
