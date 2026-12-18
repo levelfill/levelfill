@@ -119,3 +119,15 @@ html:not(.gl) .tube .tag::after { content: ""; position: absolute; left: 50%; bo
 }
 @media (max-width: 900px) { .tricks .verdict { min-height: 6em; } .ladder .status { min-height: 4.700em; } .receipt .lede { min-height: 7.800em; } .data .split .lede { min-height: 18em; } }
 .pill[hidden] { display: none; } #foot-chain { overflow-wrap: anywhere; }
+/* report page */
+.report { max-width: 720px; margin: 0 auto; padding: clamp(40px, 8vh, 96px) var(--pad); display: grid; gap: 20px; }
+.report h1 { white-space: normal; order: 0; } /* the home page orders its h1 on phones; this page does not */ .report .lede { color: var(--soft); max-width: 60ch; } .report .fine { max-width: 60ch; }
+.report .back { justify-self: start; font-weight: 600; text-decoration: none; padding-block: 12px; } .report .back:hover { color: var(--gold); }
+.report form { display: grid; gap: 22px; margin-top: 12px; } .report .field { display: grid; gap: 8px; }
+.report label { font-weight: 600; } .report .need, .report .help { font-weight: 400; color: var(--soft); } .report .help { margin: 0; font-size: .9em; }
+.report input, .report textarea { width: 100%; min-height: 52px; padding: 14px 18px; font: 400 16px/1.5 var(--body); color: var(--text); background: #0b0f18cc; border: 1px solid #ffffff4d; border-radius: 16px; transition: border-color var(--quick); }
+.report textarea { resize: vertical; } .report input:hover, .report textarea:hover { border-color: #ffffffa0; }
+.report input:focus-visible, .report textarea:focus-visible { outline: 0; border-color: var(--gold); box-shadow: 0 0 0 3px #f1dcb040; }
+.report [aria-invalid=true] { border-color: #ff9a8a; } .report .pill { justify-self: start; } .report .pill:disabled { opacity: .6; cursor: wait; }
+.report .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+@media (max-width: 900px) { .report .pill { justify-self: stretch; } }

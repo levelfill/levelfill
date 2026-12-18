@@ -1,7 +1,7 @@
 // npm run local -> http://localhost:3490. Every run on the page executes the real contract on a private chain with play money.
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, appendFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
@@ -195,6 +195,7 @@ async function served(path, depth = 0) {
   }
   recent.set(path, { at: performance.now(), data }); return data;
 }
+const PAGES = { "/report": "/report.html" }; // pages with a clean address
 const packed = new Map(), TEXTY = /^(text\/|application\/(json|manifest)|image\/svg)/;
 /** Brotli or gzip, made once per version of a file. */
 function pack(data, etag, accept = "") {
@@ -202,7 +203,25 @@ function pack(data, etag, accept = "") {
   const key = how + etag; if (!packed.has(key)) { if (packed.size > 300) packed.clear(); packed.set(key, how === "br" ? brotliCompressSync(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }) : gzipSync(data, { level: 9 })); }
   return { how, data: packed.get(key) };
 }
-async function body(req) { let s = ""; for await (const c of req) if (s.length <= 1024) s += c; if (s.length > 1024) return null; try { return JSON.parse(s); } catch { return null; } }
+async function body(req, max = 1024) { let s = ""; for await (const c of req) if (s.length <= max) s += c; if (s.length > max) return null; try { return JSON.parse(s); } catch { return null; } }
+
+/* ---- private problem reports (the page at /report, named by /.well-known/security.txt) ---- */
+// Kept in DATA/reports.jsonl for the owner to read on the server. No IP or address is stored; the IP only counts
+// sends (5 an hour) and is forgotten. The file stops growing at 5 MB, so a flood cannot fill the disk.
+const REPORTS = join(DATA, "reports.jsonl"), reportHits = new Map();
+const clean = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, max) : "");
+async function report(ip, b) {
+  if (!b || typeof b !== "object") return [400, { error: "That report is too long or could not be read. Shorten it, or send it in two." }];
+  if (clean(b.website, 200)) return [200, {}]; // the hidden field: only a bot fills it, and it is told nothing
+  const what = clean(b.what, 4000); if (what.length < 20) return [400, { error: "Say a little more about what happened: at least 20 characters." }];
+  const now = Date.now(), recent = (reportHits.get(ip) ?? []).filter((t) => now - t < 3_600_000);
+  if (recent.length >= 5) return [429, { error: "That is five reports this hour. Send the rest in an hour, or put them in one." }];
+  reportHits.set(ip, [...recent, now]); if (reportHits.size > 10_000) reportHits.clear();
+  const size = await stat(REPORTS).then((s) => s.size, () => 0);
+  if (size > 5_000_000) { log("report dropped: reports.jsonl is full"); return [503, { error: "We cannot take reports right now. Try again tomorrow." }]; }
+  await appendFile(REPORTS, JSON.stringify({ at: new Date(now).toISOString(), what, where: clean(b.where, 200), steps: clean(b.steps, 4000), contact: clean(b.contact, 200) }) + "\n");
+  log("report received"); return [200, {}];
+}
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 
 const server = createServer(async (req, res) => {
@@ -229,7 +248,8 @@ const server = createServer(async (req, res) => {
       const ip = req.headers["x-real-ip"] ?? req.socket.remoteAddress, // set by nginx; only nginx can reach this port
          // a buyer waiting in line asks for its status about once a second, so that gets its own, larger allowance
          polling = pathname === "/api/trade/status", heavy = pathname === "/api/run" || pathname === "/api/cheat", key = `${polling ? "poll" : heavy}${ip}`, n = (hits.get(key) ?? 0) + 1; hits.set(key, n); if (n > (polling ? 240 : 60)) return json(429, { error: "That is a lot of runs. Wait a minute and try again." });
-      const b = await body(req);
+      const b = await body(req, pathname === "/api/report" ? 24_576 : 1024); // a report of full fields with escaped newlines fits
+      if (pathname === "/api/report") return json(...await report(ip, b));
       if (pathname === "/api/event") { if (!EVENTS.has(b?.name)) return json(400, { error: "Unknown event." }); count(b.name); return json(200, {}); }
       if (pathname === "/api/run") {
         if (!Array.isArray(b?.depths) || b.depths.length !== BUYERS || !b.depths.every((d) => int(d, 0, K)) || !int(b.shares, 1, 5) || typeof b.unused !== "boolean") return json(400, { error: "Those prices are out of range." });
@@ -259,9 +279,9 @@ const server = createServer(async (req, res) => {
       return json(404, { error: "Not found." });
     }
     if (req.method !== "GET" && req.method !== "HEAD") return json(405, { error: "Use GET." });
-    let data = null; try { data = await served(decodeURIComponent(pathname)); } catch { /* not a file */ }
+    const page = PAGES[pathname]; let data = null; try { data = await served(page ?? decodeURIComponent(pathname)); } catch { /* not a file */ }
     const missing = data === null; if (missing) data = await served("/404.html");
-    const sum = createHash("sha1").update(data), etag = `"${sum.copy().digest("base64url")}"`, type = missing || pathname === "/" ? TYPES[".html"] : TYPES[extname(pathname)] ?? "application/octet-stream";
+    const sum = createHash("sha1").update(data), etag = `"${sum.copy().digest("base64url")}"`, type = missing || page || pathname === "/" ? TYPES[".html"] : TYPES[extname(pathname)] ?? "application/octet-stream";
     if (!missing && req.headers["if-none-match"] === etag) return res.writeHead(304, HEADERS).end();
     // a link that names this exact version may be kept for a year; anything else is checked again each time
     const v = new URL(req.url, "http://x").searchParams.get("v"), forever = !missing && (extname(pathname) === ".woff2" || (v && v === sum.digest("hex").slice(0, 10)));

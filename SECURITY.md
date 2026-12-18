@@ -4,7 +4,7 @@ Levelfill is an unaudited prototype. Do not put real money in these contracts.
 
 ## Reporting a problem
 
-Please do not open a public issue for a vulnerability. Contact address: to be added once the project has its domain.
+Please do not open a public issue for a vulnerability. Report it privately at https://levelfill.xyz/report (also named in https://levelfill.xyz/.well-known/security.txt). Only the owner reads reports; no IP address is stored. This is a prototype on play money, so there is no reward.
 
 Include the contract or file, the steps, and what an attacker gains. A failing Foundry test is the most useful form.
 

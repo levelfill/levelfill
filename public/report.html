@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report a problem · Levelfill</title>
+<meta name="description" content="Found a bug or a way to break Levelfill? Tell us here. Only the person who runs Levelfill reads it.">
+<link rel="canonical" href="https://levelfill.xyz/report">
+<link rel="icon" href="/icon.svg?v=1">
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/report.js?v=1"></script>
+</head>
+<body>
+<main class="report">
+  <a class="back" href="/">Levelfill</a>
+  <h1>Report a problem</h1>
+  <p class="lede">Found a bug, or a way to break the contract or this page? Tell us here. Only the person who runs Levelfill reads it, and nothing you send is shown on the site.</p>
+  <p class="fine">Please do not post a way to break it in public first. This is a prototype on play money, so there is no reward, but every report is read.</p>
+
+  <form id="report" novalidate>
+    <div class="field">
+      <label for="r-what">What happened <span class="need">(needed)</span></label>
+      <textarea id="r-what" name="what" rows="6" maxlength="4000" required aria-describedby="r-what-help"></textarea>
+      <p class="help" id="r-what-help">What you did, what you expected, and what happened instead. At least 20 characters.</p>
+    </div>
+    <div class="field">
+      <label for="r-where">Where</label>
+      <input id="r-where" name="where" type="text" maxlength="200" autocomplete="off" aria-describedby="r-where-help">
+      <p class="help" id="r-where-help">A page section, a contract function or a file, if you know it.</p>
+    </div>
+    <div class="field">
+      <label for="r-steps">How to make it happen again</label>
+      <textarea id="r-steps" name="steps" rows="5" maxlength="4000"></textarea>
+    </div>
+    <div class="field">
+      <label for="r-contact">How we can reach you</label>
+      <input id="r-contact" name="contact" type="text" maxlength="200" autocomplete="off" aria-describedby="r-contact-help">
+      <p class="help" id="r-contact-help">Optional. An X handle, Telegram or email, only if you want an answer.</p>
+    </div>
+    <div class="trap" aria-hidden="true"><label for="r-site">Leave this empty</label><input id="r-site" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+    <button class="pill" type="submit" id="r-send">Send report</button>
+    <p class="said" id="r-said" role="status" aria-live="polite"></p>
+  </form>
+</main>
+</body>
+</html>
