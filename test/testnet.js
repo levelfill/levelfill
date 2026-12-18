@@ -17,6 +17,7 @@ async (page) => {
   {
     const { c, p, wallet } = await open(1440, 900, "ok"), t = Date.now(); out.wallet = wallet;
     await p.click("#tn-go"); await settled(p); out.buy = { ...(await read(p)), ms: Date.now() - t };
+    await p.waitForTimeout(17000); out.afterPoll = (await read(p)).big; // the page checks for the refund 15 s after the purchase
     await p.screenshot({ path: `${D}1440-16-testnet.png` });
     await p.addScriptTag({ url: "/__axe.js" }); out.axe1440 = await p.evaluate(async () => (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] })).violations.map((v) => `${v.id}: ${v.nodes.length} ${v.nodes[0]?.target}`));
     await c.close();

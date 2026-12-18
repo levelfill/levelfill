@@ -44,10 +44,10 @@ $("pcheck").addEventListener("submit", async (e) => {
   try {
     const r = await fetch("/api/price", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, side, price }) }), c = await r.json();
     if (!r.ok) throw new Error(c.error);
-    const who = side === "buy" ? "bought" : "sold", span = c.minutes < 60 ? `${c.minutes} minutes` : c.minutes === 60 ? "hour" : "day";
+    const who = side === "buy" ? "bought" : "sold", span = c.minutes < 90 ? `${c.minutes} minute${c.minutes > 1 ? "s" : ""}` : `${Math.round(c.minutes / 60)} hours`;
     if (!c.trades) return say(`Nobody ${who} ${sym} on Arcus in the last day.`, "With nothing to compare, there is no fair price to show. Ask more than one dealer.");
-    const off = c.vsMedianBps, verdict = Math.abs(off) <= 2 ? `${usd(price)} is in line with what others just ${who} at.` : off > 0 ? `${usd(price)} is ${pct(off)} ${side === "buy" ? "more than" : "less than"} the middle trade.` : `${usd(price)} is ${pct(-off)} better than the middle trade.`;
-    say(verdict, [`In the last ${span}, ${c.trades} ${side === "buy" ? "purchase" : "sale"}${c.trades > 1 ? "s" : ""} of ${sym} went through between ${usd(c.low)} and ${usd(c.high)}; the middle one was ${usd(c.median)}. `, el("b", { textContent: `${c.better} of ${c.trades}` }), ` got a better price than yours. Last trade: `, tx(c.last.tx, `${usd(c.last.price)}, ${ago(c.last.ts)}`), ". Prices move, so a quote from several minutes ago may be stale."]);
+    const off = c.vsMedianBps, verdict = Math.abs(off) <= 2 ? `${usd(price)} is in line with what others just ${who} at.` : off > 0 ? `${usd(price)} is ${pct(off)} ${side === "buy" ? "more than" : "less than"} the middle of the latest trades.` : `${usd(price)} is ${pct(-off)} better than the middle of the latest trades.`;
+    say(verdict, [`The last ${c.trades} ${side === "buy" ? "purchase" : "sale"}${c.trades > 1 ? "s" : ""} of ${sym}, over ${span}, went through between ${usd(c.low)} and ${usd(c.high)}; the middle one was ${usd(c.median)}. `, el("b", { textContent: `${c.better} of ${c.trades}` }), ` got a better price than yours. Last trade: `, tx(c.last.tx, `${usd(c.last.price)}, ${ago(c.last.ts)}`), ". Prices move, so a quote from several minutes ago may be stale."]);
   } catch (err) { say("We could not check that price.", err.message || "Try again in a moment."); }
   finally { $("pc-go").removeAttribute("aria-busy"); }
 });

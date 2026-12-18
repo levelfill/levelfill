@@ -66,17 +66,21 @@ export async function startTestnet({ dataDir, refFor, log = () => {} }) {
   /** Closes each minute 10 minutes after it ends, then pays every buyer's refund to the buyer. */
   async function keep() {
     const now = Math.floor(Date.now() / 1000);
+    // each minute and each buyer on its own: one that fails is retried next round and never holds up the others
     for (const p of [...st.pending]) {
       if (now < (p.slot + 1) * SLOT + WINDOW + 5) continue;
-      const s = BigInt(p.slot), sl = await book.slot(me, p.slot, ASK);
-      if (sl.size > 0n && !sl.finalized) await book.send("finalize", [me, s, ASK]).catch(async (e) => { if (!(await book.slot(me, p.slot, ASK)).finalized) throw e; });
-      for (const t of p.takers) {
-        const [size, , claimed] = await book.read("positions", [me, s, ASK, t]); if (size === 0n || claimed) continue;
-        const owed = await book.read("pendingRebate", [me, s, ASK, t]);
-        const { receipt } = await book.send("claimRebate", [me, s, ASK, t]);
-        if (t !== bot.account.address.toLowerCase()) { (st.done[t] ??= []).unshift({ slot: p.slot, refund: owed.toString(), tx: receipt.transactionHash }); st.done[t].length = Math.min(st.done[t].length, 20); }
-      }
-      st.pending = st.pending.filter((x) => x !== p); save();
+      try {
+        const s = BigInt(p.slot), sl = await book.slot(me, p.slot, ASK);
+        if (sl.size > 0n && !sl.finalized) await book.send("finalize", [me, s, ASK]).catch(async (e) => { if (!(await book.slot(me, p.slot, ASK)).finalized) throw e; });
+        let left = 0;
+        for (const t of p.takers) try {
+          const [size, , claimed] = await book.read("positions", [me, s, ASK, t]); if (size === 0n || claimed) continue;
+          const owed = await book.read("pendingRebate", [me, s, ASK, t]), { receipt } = await book.send("claimRebate", [me, s, ASK, t]);
+          if (t !== bot.account.address.toLowerCase()) { (st.done[t] ??= []).unshift({ slot: p.slot, refund: owed.toString(), tx: receipt.transactionHash }); st.done[t].length = Math.min(st.done[t].length, 20); save(); }
+        } catch (e) { left++; log(`testnet refund ${p.slot} ${t.slice(0, 8)}: ${e.shortMessage ?? e.message}`); }
+        p.tries = (p.tries ?? 0) + 1;
+        if (!left || p.tries > 30) { st.pending = st.pending.filter((x) => x !== p); save(); } // gives up after about 10 minutes of failures; the log says why
+      } catch (e) { p.tries = (p.tries ?? 0) + 1; log(`testnet close ${p.slot}: ${e.shortMessage ?? e.message}`); if (p.tries > 30) { st.pending = st.pending.filter((x) => x !== p); save(); } }
     }
   }
 
@@ -123,11 +127,11 @@ export async function startTestnet({ dataDir, refFor, log = () => {} }) {
         // the second buyer buys once a minute, and every visitor in that minute shares it
         const now = Math.floor((await book.now()) / SLOT); let p = st.pending.find((x) => x.slot === now);
         if (!p?.other) {
-          const q2 = await second.accept(await raw(bot.account.address, 40), ASK, size), { receipt } = await second.fill(q2); second.store.data = { quotes: {}, fills: {} };
+          const q2 = await second.accept(await raw(bot.account.address, 40).catch((e) => { throw e?.code ? Object.assign(new Error("The dealer is not quoting this moment. Press again in a minute."), { status: 409 }) : e; }), ASK, size), { receipt } = await second.fill(q2); second.store.data = { quotes: {}, fills: {} };
           if (!p) { p = { slot: Number(q2.slot), takers: [] }; st.pending.push(p); }
           p.other = { name: "Buyer 2", depth: 40, paid: q2.price.toString(), shares: Number(size / E18), tx: receipt.transactionHash };
         }
-        const quote = await raw(taker, 10), slot = Number(quote.slot);
+        const quote = await raw(taker, 10).catch((e) => { throw e?.code ? Object.assign(new Error(e.code === 409 ? "The dealer has sold all it offers this minute. Press again in a minute." : "The dealer is not quoting this moment. Press again in a minute."), { status: e.code === 400 ? 400 : 409 }) : e; }), slot = Number(quote.slot);
         if (p.slot !== slot) throw new Error("The minute turned while we set it up. Press again.");
         for (const who of [bot.account.address.toLowerCase(), t]) if (!p.takers.includes(who)) p.takers.push(who);
         save();

@@ -264,7 +264,7 @@ const server = createServer(async (req, res) => {
       if (!/^application\/json/.test(req.headers["content-type"] ?? "")) return json(415, { error: "Send JSON." });
       const ip = req.headers["x-real-ip"] ?? req.socket.remoteAddress, // set by nginx; only nginx can reach this port
          // a buyer waiting in line asks for its status about once a second, so that gets its own, larger allowance
-         polling = pathname === "/api/trade/status", heavy = pathname === "/api/run" || pathname === "/api/cheat", key = `${polling ? "poll" : heavy}${ip}`, n = (hits.get(key) ?? 0) + 1; hits.set(key, n); if (n > (polling ? 240 : 60)) return json(429, { error: "That is a lot of runs. Wait a minute and try again." });
+         polling = pathname === "/api/trade/status", heavy = pathname === "/api/run" || pathname === "/api/cheat", key = `${polling ? "poll" : heavy}${ip}`, n = (hits.get(key) ?? 0) + 1; hits.set(key, n); if (n > (polling ? 240 : 60)) return json(429, { error: heavy ? "That is a lot of runs. Wait a minute and try again." : "That is a lot of requests from your connection. Wait a minute and try again." });
       const b = await body(req, pathname === "/api/report" ? 24_576 : 1024); // a report of full fields with escaped newlines fits
       if (pathname === "/api/report") return json(...await report(ip, b));
       if (pathname.startsWith("/api/testnet/")) { // a real public chain: every call here spends the server's test ether

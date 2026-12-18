@@ -75,14 +75,15 @@ export class Arcus {
     }
     return { from: Math.round(since), to: Math.round(this.data.upTo), tokens: by.size, rows };
   }
-  /** What others paid (or got) for one token, one way, in the last `minutes`, set against a price someone was offered. */
-  check(token, buying, price, minutes = 15) {
-    token = token.toLowerCase(); const recent = (span) => this.data.fills.map(trade).filter((t) => t && t.token === token && t.buying === buying && t.ts > this.data.upTo - span * 60);
-    let used = minutes, ts = recent(minutes); if (ts.length < 3) { used = 60; ts = recent(60); } if (ts.length < 3) { used = 1440; ts = recent(1440); }
-    if (!ts.length) return { trades: 0, minutes: used, to: Math.round(this.data.upTo) };
-    const p = ts.map((t) => t.price).sort((a, b) => a - b), median = p[p.length >> 1], last = ts.reduce((a, b) => (b.ts > a.ts ? b : a));
-    const better = price ? ts.filter((t) => (buying ? t.price < price : t.price > price)).length : null; // trades that did better than this price
-    return { trades: ts.length, minutes: used, low: p[0], median, high: p.at(-1), last: { price: last.price, ts: Math.round(last.ts), tx: last.tx }, better, vsMedianBps: price ? +((price / median - 1) * 1e4 * (buying ? 1 : -1)).toFixed(2) : null, to: Math.round(this.data.upTo) };
+  /** What others paid (or got) for one token, one way, in their most recent trades (up to a day back), set against a price
+   * someone was offered. The most recent trades, not a whole window: over a day the price itself moves. */
+  check(token, buying, price, count = 7) {
+    token = token.toLowerCase();
+    const ts = this.data.fills.map(trade).filter((t) => t && t.token === token && t.buying === buying && t.ts > this.data.upTo - 86400).sort((a, b) => b.ts - a.ts).slice(0, count);
+    if (!ts.length) return { trades: 0, to: Math.round(this.data.upTo) };
+    const p = ts.map((t) => t.price).sort((a, b) => a - b), median = p[p.length >> 1], last = ts[0], minutes = Math.max(1, Math.ceil((this.data.upTo - ts.at(-1).ts) / 60));
+    const better = price ? ts.filter((t) => (buying ? t.price < price - 0.005 : t.price > price + 0.005)).length : null; // half a cent counts as the same price
+    return { trades: ts.length, minutes, low: p[0], median, high: p.at(-1), last: { price: last.price, ts: Math.round(last.ts), tx: last.tx }, better, vsMedianBps: price ? +((price / median - 1) * 1e4 * (buying ? 1 : -1)).toFixed(2) : null, to: Math.round(this.data.upTo) };
   }
   async symbol(token) {
     // A symbol is whatever the token's contract says: keep only short plain ones, so no one can name a token "=HYPERLINK(...)".
