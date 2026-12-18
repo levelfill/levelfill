@@ -227,10 +227,20 @@ $("w-out").classList.add("idle");
 // Sharing a result: the post names no address; the copied link carries it after "#", which browsers never send to a server.
 function showShare(address, line) {
   $("w-x").href = `https://x.com/intent/post?text=${encodeURIComponent(`${line} Check yours:`)}&url=${encodeURIComponent(`${location.origin}/#yours`)}`;
-  $("w-copy").dataset.link = `${location.origin}/#w=${address}`; $("w-copy").textContent = "Copy a link to this check"; $("w-share").hidden = false;
+  $("w-copy").dataset.link = `${location.origin}/#w=${address}`; $("w-copy").textContent = "Copy a link to this check"; $("w-csv").dataset.address = address; $("w-csv").textContent = "Download every trade (CSV)"; $("w-share").hidden = false;
 }
 $("w-copy").addEventListener("click", async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "Link copied"; track("wallet_copy"); } catch { b.textContent = "Copy failed: select the address above instead"; } }); // currentTarget is gone after an await
 $("w-x").addEventListener("click", () => track("wallet_share"));
+// Every trade the wallet made in the window, as a spreadsheet: made in this browser, never stored on our side.
+$("w-csv").addEventListener("click", async (e) => {
+  const b = e.currentTarget, address = b.dataset.address; b.setAttribute("aria-busy", "true"); b.textContent = "Preparing…";
+  try {
+    const w = await call("/api/wallet", { address, all: true }), q = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const lines = [["time_utc", "side", "token", "usd", "price", "best_same_minute_by_others", "worse_by_usd", "tx"].join(","), ...w.rows.map((r) => [new Date(r.ts * 1000).toISOString(), r.buying ? "buy" : "sell", r.symbol, r.usd.toFixed(2), r.price.toFixed(6), r.best?.toFixed(6) ?? "", r.extra.toFixed(4), r.tx].map(q).join(","))];
+    const a = el("a", { href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })), download: `levelfill-${address.slice(0, 8)}-trades.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    b.textContent = `Downloaded ${w.rows.length} trades`; track("wallet_csv");
+  } catch (err) { b.textContent = "Download failed, try again"; } finally { b.removeAttribute("aria-busy"); }
+});
 {
   const linked = /^#w=(0x[0-9a-fA-F]{40})$/.exec(location.hash)?.[1], saved = memory.get("wallet", null);
   if (linked) { $("yours").scrollIntoView(); checkWallet(linked, "wallet_link"); }

@@ -175,7 +175,7 @@ const demo = () => enqueue(() => runMinute(DEFAULT)); // what a new visitor sees
 let latest = await demo(); setInterval(() => demo().then((r) => { latest = r; }, (e) => log(`demo run: ${e.shortMessage ?? e.message}`)), 600_000).unref(); log(`first run took ${latest.ms} ms`);
 
 /* ---- counts only: no addresses, no IPs ---- */
-const EVENTS = new Set(["visit", "return_visit", "aha_action", "result_shown", "share_click", "cheat", "wallet_check", "wallet_connect", "wallet_return", "buy_start", "buy_done", "buy_claim", "wallet_link", "wallet_share", "wallet_copy"]), counts = load("counts.json", {});
+const EVENTS = new Set(["visit", "return_visit", "aha_action", "result_shown", "share_click", "cheat", "wallet_check", "wallet_connect", "wallet_return", "buy_start", "buy_done", "buy_claim", "wallet_link", "wallet_share", "wallet_copy", "wallet_csv"]), counts = load("counts.json", {});
 const count = (name) => { const d = new Date().toISOString().slice(0, 10); (counts[d] ??= {})[name] = (counts[d][name] ?? 0) + 1; };
 const saveCounts = () => { try { const f = join(DATA, "counts.json"); writeFileSync(f + ".tmp", JSON.stringify(counts)); renameSync(f + ".tmp", f); } catch (e) { log(`counts: ${e.message}`); } }; setInterval(saveCounts, 30_000).unref();
 
@@ -202,7 +202,8 @@ async function served(path, depth = 0) {
   if (data !== null) { if (recent.size > 500) recent.clear(); recent.set(path, { at: performance.now(), data }); } // misses are not kept: random paths cannot grow it
   return data;
 }
-const PAGES = { "/report": "/report.html", "/how": "/how.html" }; // pages with a clean address
+const PAGES = { "/report": "/report.html", "/how": "/how.html", "/market": "/market.html" };
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/; let marketCache = null; // pages with a clean address
 const packed = new Map(), TEXTY = /^(text\/|application\/(json|manifest)|image\/svg)/;
 /** Brotli or gzip, made once per version of a file. */
 function pack(data, etag, accept = "") {
@@ -238,6 +239,10 @@ const server = createServer(async (req, res) => {
     if (pathname === "/health") return json(lastOk ? 200 : 503, { ok: lastOk, price: { live: price.live, updatedAt: price.updatedAt }, waiting });
     if (pathname === "/api/latest") return json(200, latest);
     if (pathname === "/api/gaps") return json(200, arcus.summary);
+    if (pathname === "/api/market") { // free and open to any site: real Robinhood Chain trades, read only
+      if (!marketCache || Date.now() - marketCache.at > 30_000) marketCache = { at: Date.now(), data: await arcus.market() };
+      return res.writeHead(200, { ...HEADERS, "content-type": "application/json", "cache-control": "public, max-age=30", "access-control-allow-origin": "*" }).end(toJson(marketCache.data));
+    }
     if (pathname === "/api/chain") return json(200, CHAIN);
     if (pathname === "/rpc") { // wallets call this from their own background page, so it is open to any origin
       const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
@@ -257,6 +262,10 @@ const server = createServer(async (req, res) => {
          polling = pathname === "/api/trade/status", heavy = pathname === "/api/run" || pathname === "/api/cheat", key = `${polling ? "poll" : heavy}${ip}`, n = (hits.get(key) ?? 0) + 1; hits.set(key, n); if (n > (polling ? 240 : 60)) return json(429, { error: "That is a lot of runs. Wait a minute and try again." });
       const b = await body(req, pathname === "/api/report" ? 24_576 : 1024); // a report of full fields with escaped newlines fits
       if (pathname === "/api/report") return json(...await report(ip, b));
+      if (pathname === "/api/price") { // is a price I was offered in line with what others just paid?
+        if (typeof b?.token !== "string" || !ADDRESS.test(b.token) || !["buy", "sell"].includes(b.side) || !(typeof b.price === "number" && b.price > 0 && b.price < 1e9)) return json(400, { error: "Pick a token, buy or sell, and a price above zero." });
+        return json(200, arcus.check(b.token, b.side === "buy", b.price));
+      }
       if (pathname === "/api/event") { if (!EVENTS.has(b?.name)) return json(400, { error: "Unknown event." }); count(b.name); return json(200, {}); }
       if (pathname === "/api/run") {
         if (!Array.isArray(b?.depths) || b.depths.length !== BUYERS || !b.depths.every((d) => int(d, 0, K)) || !int(b.shares, 1, 5) || typeof b.unused !== "boolean") return json(400, { error: "Those prices are out of range." });
@@ -265,7 +274,7 @@ const server = createServer(async (req, res) => {
       if (pathname === "/api/wallet") { // the address is read and dropped, never stored or logged
         if (typeof b?.address !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.address)) return json(400, { error: "That is not a wallet address. It starts with 0x and has 40 more letters and digits." });
         if (b.since !== undefined && !int(b.since, 0, 2 ** 32)) return json(400, { error: "Bad date." });
-        return json(200, await arcus.wallet(b.address, b.since ?? 0));
+        return json(200, await arcus.wallet(b.address, b.since ?? 0, b.all === true)); // all: every trade, for the CSV download
       }
       if (pathname === "/api/trade") {
         if (typeof b?.taker !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(b.taker) || !int(b.shares, 1, 5)) return json(400, { error: "Send a wallet address and 1 to 5 shares." });

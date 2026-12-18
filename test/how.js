@@ -14,8 +14,10 @@ async (page) => {
     await p.goto(`${U}#w=${W}`); await p.waitForFunction(() => !document.querySelector("#w-share").hidden, null, { timeout: 30000 });
     r.big = await p.locator("#w-big").textContent(); r.addr = await p.inputValue("#addr");
     const x = new URL(await p.getAttribute("#w-x", "href")); r.xText = x.searchParams.get("text"); r.xUrl = x.searchParams.get("url"); r.xNoAddr = !r.xText.toLowerCase().includes(W.slice(2, 10));
-    await c.grantPermissions(["clipboard-read", "clipboard-write"]); await p.click("#w-copy"); r.copied = await p.locator("#w-copy").textContent();
+    await c.grantPermissions(["clipboard-read", "clipboard-write"]); await p.click("#w-copy"); await p.waitForFunction(() => document.querySelector("#w-copy").textContent !== "Copy a link to this check", null, { timeout: 5000 }).catch(() => {}); r.copied = await p.locator("#w-copy").textContent();
     r.clip = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "no clipboard");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), p.click("#w-csv")]);
+    let csv = ""; for await (const chunk of await dl.createReadStream()) csv += chunk.toString("utf8"); r.csvName = dl.suggestedFilename(); r.csvLines = csv.split("\n").length; r.csvHead = csv.split("\n")[0]; r.csvBtn = await p.locator("#w-csv").textContent();
     r.navFits = await p.evaluate(() => { const n = document.querySelector("nav"); return !n || getComputedStyle(n).display === "none" || n.scrollWidth <= n.clientWidth + 1; });
     r.heroFine = await p.locator(".act .fine").textContent();
     await p.locator("#yours").screenshot({ path: `${D}${w}-14-wallet-share.png` });

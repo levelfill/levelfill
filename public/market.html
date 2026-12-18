@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock token prices on Robinhood Chain, live · Levelfill</title>
+<meta name="description" content="Every stock token traded on Arcus on Robinhood Chain in the last day: last prices, volume, and how far apart same-minute buyers paid. Check a price you were offered before you trade.">
+<link rel="canonical" href="https://levelfill.xyz/market">
+<meta property="og:title" content="Stock token prices on Robinhood Chain, live">
+<meta property="og:description" content="Real trades, updated every 30 seconds. Check whether a price you were offered matches what others just paid.">
+<meta property="og:url" content="https://levelfill.xyz/market">
+<meta property="og:image" content="https://levelfill.xyz/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five buyers on hanging chains, all levelled to one price: same minute, same best price.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://levelfill.xyz/share.jpg">
+<link rel="icon" href="/icon.svg?v=1">
+<link rel="stylesheet" href="/style.css?v=1">
+<script type="module" src="/market.js?v=1"></script>
+</head>
+<body>
+<main class="report market">
+  <a class="back" href="/">Levelfill</a>
+  <h1>Stock token prices, live</h1>
+  <p class="lede">Every stock token bought or sold for USDG on Arcus, on Robinhood Chain, in the last day. Real trades read straight from the chain, updated every 30 seconds. <span id="m-when"></span></p>
+
+  <section class="card glass check-card" aria-labelledby="h-check">
+    <h2 id="h-check">Is this price fair?</h2>
+    <p>Got a quote? Compare it with what other people just paid for the same token, the same way, before you sign.</p>
+    <form id="pcheck" novalidate>
+      <div class="pc-row">
+        <label class="field">Token
+          <select id="pc-token" required><option value="">Loading…</option></select>
+        </label>
+        <fieldset class="field side">
+          <legend>I want to</legend>
+          <label><input type="radio" name="side" value="buy" checked> Buy</label>
+          <label><input type="radio" name="side" value="sell"> Sell</label>
+        </fieldset>
+        <label class="field">Price I was offered, in USD
+          <input id="pc-price" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 136.20">
+        </label>
+        <button class="pill" type="submit" id="pc-go">Check this price</button>
+      </div>
+    </form>
+    <div class="pc-out" id="pc-out" aria-live="polite"><p class="w-big" id="pc-big"></p><p class="w-why" id="pc-why"></p></div>
+  </section>
+
+  <section aria-labelledby="h-table">
+    <div class="m-head">
+      <h2 id="h-table">The last day, token by token</h2>
+      <label class="field m-find">Find a token <input id="m-find" type="search" autocomplete="off" placeholder="NVDA, TSLA…"></label>
+    </div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Tokens traded in the last day">
+      <table class="m-table">
+        <thead><tr><th scope="col">Token</th><th scope="col">Trades</th><th scope="col">Volume</th><th scope="col">Last buy</th><th scope="col">Last sell</th><th scope="col"><abbr title="When two or more people bought, or sold, the same token in the same minute: how far apart their prices were, as the middle case and the widest case.">Same-minute gap</abbr></th><th scope="col"><span class="sr">Check</span></th></tr></thead>
+        <tbody id="m-rows"><tr><td colspan="7">Loading the last day of trades…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="fine">Gaps include price moves within the minute, so not all of a gap is the dealer. A gap of 1.00% means one person paid 1% more than another for the same token in the same minute.</p>
+  </section>
+
+  <section aria-labelledby="h-more">
+    <h2 id="h-more">More with this data</h2>
+    <p><a href="/#yours">Check your own wallet</a>: every trade it made, set against everyone else who traded the same token that minute.</p>
+    <p>For builders: the table is free JSON at <code>GET https://levelfill.xyz/api/market</code>, refreshed every 30 seconds and open to any site. Please cache it.</p>
+  </section>
+
+  <p class="fine">Read only, nothing to sign. Not financial advice. Levelfill is not affiliated with Arcus or Robinhood. <a href="/how">How Levelfill works</a> · <a href="/report">Report a problem</a></p>
+</main>
+</body>
+</html>

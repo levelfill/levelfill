@@ -37,7 +37,7 @@ export class Arcus {
     writeFileSync(this.file + ".tmp", JSON.stringify(this.data)); renameSync(this.file + ".tmp", this.file);
   }
   /** One wallet's trades, each set against the other people who traded the same token, same way, in the same minute. */
-  async wallet(who, since = 0) {
+  async wallet(who, since = 0, all = false) {
     who = who.toLowerCase(); const groups = new Map(), mine = [];
     for (const f of this.data.fills) {
       const t = trade(f); if (!t) continue; const key = `${t.token},${t.buying},${Math.floor(f.ts / 60)}`;
@@ -49,13 +49,40 @@ export class Arcus {
       return { token: t.token, buying: t.buying, ts: Math.round(t.ts), usd: t.usd, price: t.price, tx: t.tx, others: new Set(others.map((o) => o.taker)).size, best: best?.price ?? null, bestTx: best?.tx ?? null, worse: !!worse, extra, bps: worse ? +(Math.abs(best.price / t.price - 1) * 1e4).toFixed(2) : 0 };
     });
     const shared = rows.filter((r) => r.others), worse = rows.filter((r) => r.worse), fresh = rows.filter((r) => r.ts > since);
-    const shown = [...worse.sort((a, b) => b.extra - a.extra).slice(0, 8)];
+    const shown = all ? [...rows].sort((a, b) => a.ts - b.ts) : [...worse.sort((a, b) => b.extra - a.extra).slice(0, 8)];
     for (const r of shown) r.symbol = await this.symbol(r.token);
     return {
       from: Math.round(this.data.fills.reduce((m, f) => Math.min(m, f.ts), Infinity)), to: Math.round(this.data.upTo), trades: rows.length, volume: rows.reduce((s, r) => s + r.usd, 0), shared: shared.length, worse: worse.length,
       extra: worse.reduce((s, r) => s + r.extra, 0), last: rows.length ? Math.max(...rows.map((r) => r.ts)) : null, rows: shown,
       since: since ? { trades: fresh.length, worse: fresh.filter((r) => r.worse).length, extra: fresh.reduce((s, r) => s + r.extra, 0) } : null,
     };
+  }
+  /** Every token traded against USDG in the last day: volume, last prices each way, and how often same-minute buyers paid differently. */
+  async market() {
+    const since = this.data.upTo - 86400, by = new Map();
+    for (const f of this.data.fills) {
+      if (f.ts <= since) continue; const t = trade(f); if (!t) continue;
+      const m = by.get(t.token) ?? by.set(t.token, { token: t.token, trades: 0, volume: 0, takers: new Set(), lastBuy: null, lastSell: null, minutes: new Map() }).get(t.token);
+      m.trades++; m.volume += t.usd; m.takers.add(t.taker);
+      const side = t.buying ? "lastBuy" : "lastSell"; if (!m[side] || t.ts > m[side].ts) m[side] = { price: t.price, ts: Math.round(t.ts), tx: t.tx };
+      const key = `${t.buying},${Math.floor(t.ts / 60)}`; (m.minutes.get(key) ?? m.minutes.set(key, { buying: t.buying, trades: [] }).get(key)).trades.push(t);
+    }
+    const rows = [...by.values()].sort((a, b) => b.volume - a.volume).slice(0, 60);
+    for (const m of rows) {
+      const gaps = [...m.minutes.values()].filter((g) => new Set(g.trades.map((t) => t.taker)).size > 1).map((g) => { const p = g.trades.map((t) => t.price); return (Math.max(...p) / Math.min(...p) - 1) * 1e4; }).sort((a, b) => a - b);
+      Object.assign(m, { symbol: await this.symbol(m.token), takers: m.takers.size, shared: gaps.length, medianBps: gaps.length ? +gaps[gaps.length >> 1].toFixed(2) : null, worstBps: gaps.length ? +gaps.at(-1).toFixed(2) : null, volume: Math.round(m.volume) });
+      delete m.minutes;
+    }
+    return { from: Math.round(since), to: Math.round(this.data.upTo), tokens: by.size, rows };
+  }
+  /** What others paid (or got) for one token, one way, in the last `minutes`, set against a price someone was offered. */
+  check(token, buying, price, minutes = 15) {
+    token = token.toLowerCase(); const recent = (span) => this.data.fills.map(trade).filter((t) => t && t.token === token && t.buying === buying && t.ts > this.data.upTo - span * 60);
+    let used = minutes, ts = recent(minutes); if (ts.length < 3) { used = 60; ts = recent(60); } if (ts.length < 3) { used = 1440; ts = recent(1440); }
+    if (!ts.length) return { trades: 0, minutes: used, to: Math.round(this.data.upTo) };
+    const p = ts.map((t) => t.price).sort((a, b) => a - b), median = p[p.length >> 1], last = ts.reduce((a, b) => (b.ts > a.ts ? b : a));
+    const better = price ? ts.filter((t) => (buying ? t.price < price : t.price > price)).length : null; // trades that did better than this price
+    return { trades: ts.length, minutes: used, low: p[0], median, high: p.at(-1), last: { price: last.price, ts: Math.round(last.ts), tx: last.tx }, better, vsMedianBps: price ? +((price / median - 1) * 1e4 * (buying ? 1 : -1)).toFixed(2) : null, to: Math.round(this.data.upTo) };
   }
   async symbol(token) {
     if (!this.symbols[token]) this.symbols[token] = await this.client.readContract({ address: token, abi: ERC20_SYMBOL, functionName: "symbol" }).catch(() => "a token");
