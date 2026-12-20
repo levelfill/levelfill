@@ -104,7 +104,7 @@ export class Arcus {
     });
     const day = shared.filter((g) => g.minute > upTo - 86400 && g.worst.usd >= 10), top = day.sort((a, b) => b.bps - a.bps)[0];
     return {
-      from: Math.round(from), to: Math.round(upTo), fills: count, volume: Math.round(volume), gaps: shared.map((g) => g.bps).sort((a, b) => a - b),
+      from: Math.round(from), to: Math.round(upTo), fills: count, volume: Math.round(volume), gaps: shared.filter((g) => g.worst.usd >= 10).map((g) => g.bps).sort((a, b) => a - b), // dust trades round into fake gaps
       widest: top && { symbol: this.symbols[top.token], token: top.token, buying: top.buying, minute: top.minute, people: new Set(top.trades.map((t) => t.taker)).size, bps: top.bps, best: top.best.price, worst: top.worst.price, worstUsd: top.worst.usd, extra: (Math.abs(top.worst.price - top.best.price) / top.worst.price) * top.worst.usd, bestTx: top.best.tx, worstTx: top.worst.tx },
     };
   }
