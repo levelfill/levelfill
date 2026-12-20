@@ -226,7 +226,7 @@ $("forget").addEventListener("click", () => { try { localStorage.removeItem("lev
 $("w-out").classList.add("idle");
 // Sharing a result: the post names no address; the copied link carries it after "#", which browsers never send to a server.
 function showShare(address, line) {
-  $("w-x").href = `https://x.com/intent/post?text=${encodeURIComponent(`${line} Check yours:`)}&url=${encodeURIComponent(`${location.origin}/#yours`)}`;
+  $("w-x").href = `https://x.com/intent/post?text=${encodeURIComponent(`${line} Check yours:`)}&url=${encodeURIComponent(`${location.origin}/#yours`)}&via=levelfillrh`;
   $("w-copy").dataset.link = `${location.origin}/#w=${address}`; $("w-copy").textContent = "Copy a link to this check"; $("w-csv").dataset.address = address; $("w-csv").textContent = "Download every trade (CSV)"; $("w-share").hidden = false;
 }
 $("w-copy").addEventListener("click", async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "Link copied"; track("wallet_copy"); } catch { b.textContent = "Copy failed: select the address above instead"; } }); // currentTarget is gone after an await
