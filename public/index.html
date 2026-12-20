@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Levelfill: same minute, same best price for stock tokens</title>
 <meta name="description" content="When a cheaper price reaches the contract, everyone who bought from that seller in the same minute gets the difference back. Try it with play money, or check your real trades.">
-<meta name="theme-color" content="#05070d">
+<meta name="theme-color" content="#eef2f1">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="manifest" href="/site.webmanifest">
 <meta property="og:title" content="Same minute, same best price">
@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://levelfill.xyz/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Five buyers on hanging chains, all levelled to one price: same minute, same best price.">
+<meta property="og:image:alt" content="Five glass cylinders filled to different prices, one red line at the best price: same minute, same best price.">
 <meta property="og:url" content="https://levelfill.xyz/">
 <meta property="og:site_name" content="Levelfill">
 <link rel="canonical" href="https://levelfill.xyz/">
@@ -24,8 +24,7 @@
 <meta name="twitter:description" content="When a cheaper price reaches the contract, everyone who bought that minute gets the difference back.">
 <meta name="twitter:image" content="https://levelfill.xyz/share.jpg">
 <link rel="icon" href="/icon.svg?v=28" type="image/svg+xml">
-<link rel="preload" href="/fonts/imbue.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/schibsted.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css?v=34">
 <script type="module" src="/app.js?v=32"></script>
 </head>
@@ -34,19 +33,15 @@
 <a class="skip" href="#main">Skip to the page</a>
 <header class="top">
   <a class="brand" href="#main" aria-label="Levelfill, back to top">
-    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M8 0v11M16 0v11M24 0v11" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.500 12h7v7L8 25l-3.500-6zM12.500 12h7v7L16 25l-3.500-6zM20.500 12h7v7L24 25l-3.500-6z" fill="currentColor"/><path d="M2 29.500h28" stroke="#f1dcb0" stroke-width="1.8"/></svg>
+    <svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M2.5 55H17.5V90H2.5Z M22.5 55H37.5V90H22.5Z M42.5 55H57.5V90H42.5Z M62.5 55H77.5V90H62.5Z M82.5 55H97.5V90H82.5Z M2.5 20H17.5V45H2.5Z M22.5 35H37.5V45H22.5Z M62.5 10H77.5V45H62.5Z M82.5 30H97.5V45H82.5Z"/><path fill="#d6342c" d="M0 48.5H100V51.5H0Z"/></svg>
     <span>Levelfill</span>
   </a>
-  <nav aria-label="Page" class="glass">
+  <nav aria-label="Page">
     <a href="/market">Live prices</a>
     <a href="/testnet">Testnet</a>
     <a href="/how">How it works</a>
-    <a href="#receipt">Receipt</a>
-    <a href="#ladder">The chain</a>
     <a href="#cheat">Try to cheat</a>
-    <a href="#data">The data</a>
     <a href="#yours">Check your trades</a>
-    <a href="#buy">Buy</a>
   </nav>
   <a class="pill small" href="#main" id="top-run">Level the prices</a>
 </header>
@@ -221,7 +216,7 @@
 <footer class="foot">
   <div class="hang" data-hang="five" data-level="1" data-calm="1" data-ray="0.5"></div>
   <div class="foot-text">
-    <p class="foot-line">Five buyers. One level.</p>
+    <p class="foot-line">Five glasses. One level.</p>
     <a class="pill" href="#main">Set up another minute</a>
     <p class="fine">Levelfill is an unaudited prototype, not an offer to trade and not financial advice. Not affiliated with NVIDIA, Robinhood, Chainlink or Arcus.</p>
     <p class="fine"><a href="/how">How it works, in plain words</a>. Found a problem? <a href="/report">Report it privately</a>.</p>

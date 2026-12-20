@@ -27,15 +27,15 @@ let size = 92, span = [0, 1];
 /** The sliders lie exactly over the weights. Same arithmetic as stage() in src/scene.js. */
 function measure() { size = +getComputedStyle(hang).getPropertyValue("--size") || 92; const a = hang.offsetTop + size * 0.75, b = hang.offsetTop + hang.offsetHeight - size * 1.15, th = size * 1.5; span = [a, b]; tubes.forEach((t) => { t.input.style.top = `${a - th / 2 + size * 0.18}px`; t.input.style.height = `${b - a + th}px`; }); place(); }
 const tagAt = (i, y) => { tubes[i].tag.style.transform = `translateY(${y.toFixed(1)}px)`; };
-const place = () => { if (!iron) tubes.forEach((t, i) => tagAt(i, span[0] + ((span[1] - span[0]) * (t.want.depth ?? t.depth())) / K + size * 0.2)); };
+const place = () => { if (!iron) tubes.forEach((t, i) => tagAt(i, span[0] + ((span[1] - span[0]) * (t.want.depth ?? t.depth())) / K - size * 1.25)); };
 new ResizeObserver(measure).observe(benchBox); measure();
 const links = [...document.querySelectorAll("nav a")], onFrame = (list) => {
-  const top = benchBox.getBoundingClientRect().top, near = iron.near; if (top > -innerHeight) list.forEach((c, i) => { const y = span[0] + ((span[1] - span[0]) * c.depth) / K; tagAt(i, y + size * 1.14 - (1 - c.drop) * innerHeight); });
+  const top = benchBox.getBoundingClientRect().top, near = iron.near; if (top > -innerHeight) list.forEach((c, i) => { const y = span[0] + ((span[1] - span[0]) * c.depth) / K; tagAt(i, y - size * 1.25 + (1 - c.drop) * innerHeight * 1.15); });
   if (near?.dataset.say !== undefined && near.dataset.say) iron.say(near.dataset.say); const id = near?.closest("section")?.id; links.forEach((a) => { if (a.hash === "#" + id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
 };
 async function raise() { // the page works without it; the iron arrives when the browser has time
   try {
-    const { Chains } = await import("/scene.js?v=27"); await document.fonts.load('500 100px Imbue').catch(() => {}); iron = new Chains($("stage"), { onFrame: (l) => iron && onFrame(l) });
+    const { Vessels } = await import("/scene.js?v=27"); await document.fonts.load('700 100px "Host Grotesk"').catch(() => {}); iron = new Vessels($("stage"), { onFrame: (l) => iron && onFrame(l) });
     tubes.forEach((t, i) => { iron.set(i, { depth: t.want.depth ?? t.depth(), drop: 0 }, true); iron.set(i, { ...t.want, drop: 1 }); }); iron.best = best; iron.toCalm = calm; rung(); document.documentElement.classList.add("gl"); iron.wake();
   } catch (e) { iron = null; console.info("3D scene is off:", e.message); place(); }
 }
@@ -162,11 +162,11 @@ async function gaps() {
   const draw = () => {
     const b = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), W = b.width, H = b.height; canvas.width = W * d; canvas.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
     const lo = Math.log10(0.02), hi = Math.log10(100), x = (v) => 10 + ((Math.log10(Math.max(v, 0.02)) - lo) / (hi - lo)) * (W - 20), R = Math.max(3.4, Math.min(6.5, W / 190)), floor = H - 40, stacks = new Map(); dots = [];
-    c.strokeStyle = "#ffffff80"; c.lineWidth = 1; c.beginPath(); c.moveTo(0, floor + 3); c.lineTo(W, floor + 3); c.stroke(); c.font = '500 14px "Schibsted Grotesk", sans-serif'; c.fillStyle = "#b3bccd";
+    c.strokeStyle = "#0e1a1d59"; c.lineWidth = 1; c.beginPath(); c.moveTo(0, floor + 3); c.lineTo(W, floor + 3); c.stroke(); c.font = '500 14px "Host Grotesk", sans-serif'; c.fillStyle = "#4b5a5e";
     for (const [v, t] of [[0.02, "no gap"], [0.1, W < 600 ? "" : "0.001%"], [1, "0.01%"], [10, "0.1%"], [100, "1%"]]) { const px = x(v); c.textAlign = v === 0.02 ? "left" : v === 100 ? "right" : "center"; c.fillText(t, v === 0.02 ? 0 : v === 100 ? W : px, floor + 26); }
     for (const v of g) { const k = Math.round(x(v) / (R * 2.3)), n = stacks.get(k) ?? 0, per = Math.floor((floor - 10) / (R * 2.2)); stacks.set(k, n + 1); dots.push({ v, x: (k + Math.floor(n / per)) * R * 2.3, y: floor - R - (n % per) * R * 2.2 }); }
-    { const px = x(mid), right = W < 600; c.strokeStyle = "#f1dcb0"; c.lineWidth = 1.5; c.setLineDash([2, 6]); c.beginPath(); c.moveTo(px, 26); c.lineTo(px, floor); c.stroke(); c.setLineDash([]); c.fillStyle = "#f1dcb0"; c.font = '600 15px "Schibsted Grotesk", sans-serif'; c.textAlign = right ? "center" : "left"; c.fillText(`typical gap ${(mid / 100).toFixed(3)}%`, right ? px : px - 4, 17); }
-    for (const p of dots) { c.fillStyle = p === near || p.v === near?.v ? "#f1dcb0" : "#8d99b3"; c.beginPath(); c.arc(Math.max(R, p.x), p.y, p === near ? R * 1.5 : R, 0, 7); c.fill(); }
+    { const px = x(mid), right = W < 600; c.strokeStyle = "#d6342c"; c.lineWidth = 1.5; c.setLineDash([2, 6]); c.beginPath(); c.moveTo(px, 26); c.lineTo(px, floor); c.stroke(); c.setLineDash([]); c.fillStyle = "#c22d24"; c.font = '600 15px "Host Grotesk", sans-serif'; c.textAlign = right ? "center" : "left"; c.fillText(`typical gap ${(mid / 100).toFixed(3)}%`, right ? px : px - 4, 17); }
+    for (const p of dots) { c.fillStyle = p === near || p.v === near?.v ? "#c22d24" : "#2aa3b0"; c.beginPath(); c.arc(Math.max(R, p.x), p.y, p === near ? R * 1.5 : R, 0, 7); c.fill(); }
   };
   canvas.addEventListener("pointermove", (e) => { const b = canvas.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top; let best = 900; const old = near; near = null; for (const p of dots) { const q = (p.x - mx) ** 2 + (p.y - my) ** 2; if (q < best) { best = q; near = p; } } if (near?.v !== old?.v) { const v = near?.v; draw(); near = dots.find((p) => p.v === v) ?? null; $("dot-tip").textContent = near ? `Same token, same minute: the worst price was ${(near.v / 100).toFixed(3)}% above the best.` : hint; } });
   const hint = "Each dot is one minute that several people shared. Point at one to read it."; $("dot-tip").textContent = hint; new ResizeObserver(draw).observe(canvas); document.fonts.ready.then(draw);

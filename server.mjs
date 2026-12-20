@@ -185,7 +185,7 @@ const saveCounts = () => { try { const f = join(DATA, "counts.json"); writeFileS
 
 /* ---- http ---- */
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".txt": "text/plain", ".xml": "application/xml", ".webmanifest": "application/manifest+json" };
-const HEADERS = { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "permissions-policy": "camera=(), microphone=(), geolocation=()" };
+const HEADERS = { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "permissions-policy": "camera=(), microphone=(), geolocation=()" };
 const NOBLE = /^\/vendor\/(sha3|utils|_u64)\.js$/, hits = new Map(); setInterval(() => hits.clear(), 60_000).unref();
 async function asset(path) {
   if (path === "/chain.mjs") return (await readFile(join(ROOT, "offchain/chain.mjs"), "utf8")).replaceAll("@noble/hashes/", "/vendor/");
