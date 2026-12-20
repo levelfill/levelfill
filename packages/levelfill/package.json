@@ -1,0 +1,21 @@
+{
+  "name": "levelfill",
+  "version": "0.1.0",
+  "description": "Check Levelfill quotes the way the contract does, and read same-minute stock token prices on Robinhood Chain.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./chain": "./chain.mjs",
+    "./api": "./api.mjs",
+    "./abi.json": "./abi.json"
+  },
+  "files": ["index.mjs", "chain.mjs", "api.mjs", "abi.json", "README.md", "LICENSE"],
+  "engines": { "node": ">=20.10" },
+  "dependencies": { "@noble/hashes": "^2.5.0" },
+  "keywords": ["robinhood-chain", "stock-tokens", "rfq", "hash-chain", "best-price", "levelfill"],
+  "homepage": "https://levelfill.xyz",
+  "repository": { "type": "git", "url": "git+https://github.com/levelfill/levelfill.git", "directory": "packages/levelfill" },
+  "bugs": { "url": "https://levelfill.xyz/report" },
+  "license": "MIT"
+}
