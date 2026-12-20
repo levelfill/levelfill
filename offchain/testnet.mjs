@@ -112,8 +112,9 @@ export async function startTestnet({ dataDir, refFor, log = () => {} }) {
   (async () => {
     for (let i = 0; ; i++) try { await deploy(); break; } catch (e) { state.reason = "Deploying the contracts. Try again in a minute."; log(`testnet deploy: ${e.shortMessage ?? e.message}`); await sleep(Math.min(60_000, 5_000 * (i + 1))); }
     book = new Book({ address: st.book, publicClient: pc, walletClient: server }); buyer = new Book({ address: st.book, publicClient: pc, walletClient: bot });
-    // a quiet chain makes no blocks, so its last block's time can lag: the clock used for planning is never behind the wall clock
-    book.now = buyer.now = async () => Math.max(Number((await pc.getBlock()).timestamp), Math.floor(Date.now() / 1000));
+    // a quiet chain makes few blocks, so its last block's time can lag far behind; the next block's time still trails the
+    // wall clock by a second or two, so planning uses the wall clock minus 3 s (posting refs at :00 was refused as too early)
+    book.now = buyer.now = async () => Math.max(Number((await pc.getBlock()).timestamp), Math.floor(Date.now() / 1000) - 3);
     maker = new Maker({ book, master: hexToBytes(keys.master), terms: TERMS, refFor, depthFor: (tier) => (/^\d+$/.test(tier) ? Number(tier) : 10), storePath: join(dataDir, "testnet-deepest.json"), log: (m) => log(`testnet maker: ${m}`) });
     second = new Taker({ book: buyer, api: null, maker: me, storePath: join(dataDir, "testnet-buyer.json") });
     for (let i = 0; ; i++) try { await run(async () => { await stock(); await tick(); }); break; } catch (e) { log(`testnet setup: ${e.shortMessage ?? e.message}`); await sleep(Math.min(60_000, 5_000 * (i + 1))); }
