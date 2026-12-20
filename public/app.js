@@ -156,8 +156,8 @@ $("tricks").append(...TRICKS.map(([kind, title, text], i) => {
 /* ---- measured gaps ---- */
 const money = (v) => (v < 0.01 ? "less than a cent" : "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 async function gaps() {
-  const { gaps: g, fills, from, to, volume, widest } = await call("/api/gaps"), mid = g[Math.floor((g.length - 1) / 2)], max = g.at(-1), canvas = $("dots"), c = canvas.getContext("2d"); let dots = [], near = null;
-  $("data-text").textContent = `We read every purchase on Arcus, where dealers also quote stock tokens on Robinhood Chain, over the last ${Math.round((to - from) / 3600)} hours: ${fills.toLocaleString("en-US")} fills worth $${(volume / 1e6).toFixed(1)} million. In ${g.length} cases, two or more people traded the same token in the same direction in the same minute. The typical gap between their prices was ${(mid / 100).toFixed(3)}%, and part of that is just the market moving. So we promise no savings. Levelfill replaces trusting the dealer with a rule you can check.`;
+  const { gaps: g, fills, from, to, volume, widest, stock: st } = await call("/api/gaps"), mid = g[Math.floor((g.length - 1) / 2)], max = g.at(-1), canvas = $("dots"), c = canvas.getContext("2d"); let dots = [], near = null;
+  $("data-text").textContent = `We read every purchase on Arcus, where dealers also quote stock tokens on Robinhood Chain, over the last ${Math.round((to - from) / 3600)} hours: ${fills.toLocaleString("en-US")} fills worth $${(volume / 1e6).toFixed(1)} million. In ${g.length} cases, two or more people traded the same token in the same direction in the same minute. The typical gap between their prices was ${(mid / 100).toFixed(3)}%, and part of that is just the market moving.${st?.trades >= 20 ? ` Against each stock's own price that minute, the middle trade was ${Math.abs(st.medianBps) < 0.5 ? "the same as the stock" : `${(Math.abs(st.medianBps) / 100).toFixed(3)}% ${st.medianBps > 0 ? "worse" : "better"}`}, and ${st.far} of ${st.trades.toLocaleString("en-US")} were more than 0.5% worse.` : ""} So we promise no savings. Levelfill replaces trusting the dealer with a rule you can check.`;
   canvas.setAttribute("aria-label", `${g.length} dots, one per shared minute. Half of the gaps are under ${(mid / 100).toFixed(3)} percent, the widest is ${(max / 100).toFixed(2)} percent.`);
   const draw = () => {
     const b = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), W = b.width, H = b.height; canvas.width = W * d; canvas.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
@@ -181,6 +181,18 @@ const ADDR = /^0x[0-9a-fA-F]{40}$/, short = (a) => `${a.slice(0, 6)}…${a.slice
 const when = (s) => new Date(s * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const txLink = (h, t) => el("a", { href: `https://robinhoodchain.blockscout.com/tx/${h}`, textContent: t, target: "_blank", rel: "noopener" });
 let checking = false;
+/** The trades that cost the most: against other people that minute, and against the stock's own price. */
+function showRows(w) {
+  const cell = (label, kid, className = "") => { const td = el("td", { className }, kid); td.dataset.l = label; return td; };
+  $("w-rows").replaceChildren(...w.rows.map((r, i) => {
+    const row = el("tr", {}, el("th", { scope: "row" }, `${r.buying ? "Bought" : "Sold"} ${r.symbol}`), cell("When", when(r.ts)), cell("You", txLink(r.tx, cents(r.price))),
+      cell("Best", r.worse ? txLink(r.bestTx, cents(r.best)) : "—"), cell("Difference", r.worse ? `${cents(r.extra)} (${(r.bps / 100).toFixed(2)}%)` : "—", r.worse ? "bad" : ""),
+      cell("Stock price", r.stockPrice == null ? "—" : cents(r.stockPrice)), cell("Vs the stock", r.stockBps == null ? "—" : r.stockBps > 0 ? `${cents(r.overStock)} (${(r.stockBps / 100).toFixed(2)}%)` : "no worse", r.stockBps > 0 ? "bad" : ""));
+    row.style.animationDelay = `${i * 40}ms`; return row;
+  }));
+  $("w-table").hidden = false; $("w-table").setAttribute("aria-label", "Your trades that cost the most");
+}
+
 async function checkWallet(address, how) {
   if (checking) return; const input = $("addr"), big = $("w-big"), why = $("w-why"), btn = $("check");
   if (!ADDR.test(address)) { input.setAttribute("aria-invalid", "true"); $("w-out").classList.remove("idle"); big.textContent = "That is not a wallet address."; why.textContent = "It starts with 0x and has 40 more letters and digits. Copy it from your wallet app."; $("w-table").hidden = true; input.focus(); return; }
@@ -191,16 +203,16 @@ async function checkWallet(address, how) {
     track(how); memory.set("wallet", { address, to: w.to }); $("forget").hidden = false; big.classList.remove("wait"); why.replaceChildren(); $("w-rows").replaceChildren();
     const fresh = w.since ? (w.since.trades ? `Since you last checked, ${short(address)} made ${w.since.trades} trade${w.since.trades > 1 ? "s" : ""}${w.since.worse ? `, and ${w.since.worse} came out worse than someone else's that minute (${cents(w.since.extra)})` : ", none worse than anyone else's that minute"}. ` : `No new trades since you last checked, ${ago(saved.to)}. `) : "";
     if (!w.trades) { big.textContent = `No Arcus trades from ${short(address)} in ${span}.`; why.textContent = fresh + "We only read Arcus, against USDG. If you trade through an app that buys for you, its address may show up instead of yours."; $("w-table").hidden = true; return; }
+    const st = w.stock, stockSays = st?.trades ? ` Against the stock's own price that minute, ${st.worse ? `${st.worse} of ${st.trades} trades made while the stock market was open came out worse, ${cents(st.over)} in all` : `none of ${st.trades} trades made while the stock market was open came out worse`}.` : " None of these trades was made while we were reading the stock's own price (the market was closed, or it was before 20 December), so there is no stock comparison for them.";
     if (!w.worse) {
       big.textContent = w.shared ? `In ${w.shared} shared minute${w.shared > 1 ? "s" : ""}, nobody got a better price than you.` : `None of your ${w.trades} trades shared a minute with anyone else.`;
-      why.textContent = fresh + `We read ${w.trades} trade${w.trades > 1 ? "s" : ""} worth ${cents(w.volume)} in ${span}. ${w.shared ? "Every time someone traded the same token the same way in the same minute, your price was as good or better." : "With nobody else in the same minute, there is nothing to compare, and nothing Levelfill would change."}`;
-      $("w-table").hidden = true; if (w.shared) showShare(address, `In ${w.shared} minute${w.shared > 1 ? "s" : ""} where others traded the same stock token on Robinhood Chain, nobody got a better price than me.`); return;
+      why.textContent = fresh + `We read ${w.trades} trade${w.trades > 1 ? "s" : ""} worth ${cents(w.volume)} in ${span}. ${w.shared ? "Every time someone traded the same token the same way in the same minute, your price was as good or better." : "With nobody else in the same minute, there is nothing to compare, and nothing Levelfill would change."}${stockSays}`;
+      if (w.rows.length) showRows(w); else $("w-table").hidden = true;
+      if (w.shared) showShare(address, `In ${w.shared} minute${w.shared > 1 ? "s" : ""} where others traded the same stock token on Robinhood Chain, nobody got a better price than me.`); return;
     }
     big.textContent = `${w.worse} of your ${w.trades} trades got a worse price than someone else that minute: ${cents(w.extra)} in all.`;
-    why.append(fresh, `That is out of ${cents(w.volume)} traded in ${span}, so `, el("b", { textContent: `${((w.extra / w.volume) * 100).toFixed(3)}%` }), ". Prices also move within a minute, so part of this is the market, not the dealer. On Levelfill, a buyer in a minute where someone got a cheaper price from the same dealer gets the difference back.");
-    const cell = (label, kid, className = "") => { const td = el("td", { className }, kid); td.dataset.l = label; return td; };
-    $("w-rows").append(...w.rows.map((r, i) => { const row = el("tr", {}, el("th", { scope: "row" }, `${r.buying ? "Bought" : "Sold"} ${r.symbol}`), cell("When", when(r.ts)), cell("You", txLink(r.tx, cents(r.price))), cell("Best", txLink(r.bestTx, cents(r.best))), cell("Difference", `${cents(r.extra)} (${(r.bps / 100).toFixed(2)}%)`, "bad")); row.style.animationDelay = `${i * 40}ms`; return row; }));
-    $("w-table").hidden = false; $("w-table").setAttribute("aria-label", w.rows.length < w.worse ? `The ${w.rows.length} trades with the largest difference` : "Trades where someone did better");
+    why.append(fresh, `That is out of ${cents(w.volume)} traded in ${span}, so `, el("b", { textContent: `${((w.extra / w.volume) * 100).toFixed(3)}%` }), ". Prices also move within a minute, so part of this is the market, not the dealer. On Levelfill, a buyer in a minute where someone got a cheaper price from the same dealer gets the difference back.", stockSays);
+    showRows(w);
     showShare(address, `${w.worse} of my ${w.trades} stock token trades on Robinhood Chain got a worse price than someone else in the same minute: ${cents(w.extra)} in all.`);
   } catch (e) { big.classList.remove("wait"); big.textContent = "We could not read that wallet."; why.textContent = e.message; $("w-table").hidden = true; }
   finally { checking = false; btn.removeAttribute("aria-busy"); btn.textContent = "Check my trades"; }
@@ -236,7 +248,7 @@ $("w-csv").addEventListener("click", async (e) => {
   const b = e.currentTarget, address = b.dataset.address; b.setAttribute("aria-busy", "true"); b.textContent = "Preparing…";
   try {
     const w = await call("/api/wallet", { address, all: true }), q = (v) => `"${String(v ?? "").replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`; // a leading = + - @ would run as a formula in a spreadsheet
-    const lines = [["time_utc", "side", "token", "usd", "price", "best_same_minute_by_others", "worse_by_usd", "tx"].join(","), ...w.rows.map((r) => [new Date(r.ts * 1000).toISOString(), r.buying ? "buy" : "sell", r.symbol, r.usd.toFixed(2), r.price.toFixed(6), r.best?.toFixed(6) ?? "", r.extra.toFixed(4), r.tx].map(q).join(","))];
+    const lines = [["time_utc", "side", "token", "usd", "price", "best_same_minute_by_others", "worse_by_usd", "stock_price_that_minute", "worse_than_stock_bps", "worse_than_stock_usd", "tx"].join(","), ...w.rows.map((r) => [new Date(r.ts * 1000).toISOString(), r.buying ? "buy" : "sell", r.symbol, r.usd.toFixed(2), r.price.toFixed(6), r.best?.toFixed(6) ?? "", r.extra.toFixed(4), r.stockPrice?.toFixed(6) ?? "", r.stockBps ?? "", r.stockBps == null ? "" : r.overStock.toFixed(4), r.tx].map(q).join(","))];
     const a = el("a", { href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })), download: `levelfill-${address.slice(0, 8)}-trades.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     b.textContent = `Downloaded ${w.rows.length} trades`; track("wallet_csv");
   } catch (err) { b.textContent = "Download failed, try again"; } finally { b.removeAttribute("aria-busy"); }

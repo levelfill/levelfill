@@ -12,6 +12,7 @@ import { ASK, K, amountOf, hex, preimage, seedOf } from "./offchain/chain.mjs";
 import { SLOT, WINDOW, GRACE, bookAbi, errorName, fillArgs } from "./offchain/book.mjs";
 import { toJson } from "./offchain/api.mjs";
 import { Arcus } from "./offchain/arcus.mjs";
+import { Quotes } from "./offchain/quotes.mjs";
 import { startTestnet } from "./offchain/testnet.mjs";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url)), PORT = Number(process.env.PORT ?? 3490), E18 = 10n ** 18n, BUYERS = 5, DATA = join(ROOT, process.env.DATA_DIR ?? "data");
@@ -34,7 +35,11 @@ await refreshPrice(); setInterval(refreshPrice, 60_000).unref();
 
 /* ---- measured gaps on Arcus, followed live ---- */
 const research = (f) => JSON.parse(readFileSync(join(ROOT, "research", f), "utf8"));
-const arcus = new Arcus({ client: mainnet, file: join(DATA, "arcus.json"), seed: research("arcus-fills-48h.json"), tokens: Object.fromEntries(research("arcus-tokens.json").map((t) => [t.address.toLowerCase(), t.symbol])) });
+// the stock's own price for each token, once a minute; never needed for the page to work, so a failure is only logged
+const quotes = new Quotes(); let quoteErrors = 0;
+const readQuotes = () => quotes.poll().then(() => { quoteErrors = 0; }, (e) => { if (quoteErrors++ % 30 === 0) log(`stock prices: ${e.message}`); });
+await readQuotes(); setInterval(readQuotes, 60_000).unref();
+const arcus = new Arcus({ quotes, client: mainnet, file: join(DATA, "arcus.json"), seed: research("arcus-fills-48h.json"), tokens: Object.fromEntries(research("arcus-tokens.json").map((t) => [t.address.toLowerCase(), t.symbol])) });
 let following = false;
 const follow = async () => { if (following) return; following = true; try { await arcus.update(); } catch (e) { log(`arcus: ${e.shortMessage ?? e.message}`); } finally { following = false; } };
 follow(); setInterval(follow, 300_000).unref();

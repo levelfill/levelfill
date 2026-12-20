@@ -159,3 +159,5 @@ html:not(.gl) .tube .tag::after { content: ""; position: absolute; left: 50%; to
 .tn-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; } .tn-list li { padding: 12px 0; border-bottom: 1px solid var(--line); } .tn-list a, .testnet .buy-steps a, #tn-contract a { color: var(--gold); overflow-wrap: anywhere; }
 .testnet .buy-row { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; margin: 8px 0 12px; } .testnet .pill:disabled { opacity: .5; cursor: not-allowed; } .testnet .buy-steps small { display: block; color: var(--soft); }
 @media (max-width: 600px) { .tube .price { font-size: 15px; letter-spacing: -.02em; } .tube .who { font-size: 12px; } }
+
+.m-market { color: var(--text); max-width: 60ch; margin-top: 10px; font-size: 15px; } .m-table .warn { color: var(--red, #b3261e); font-weight: 600; }

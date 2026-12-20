@@ -25,11 +25,12 @@
 <main class="report market">
   <a class="back brand" href="/"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M2.5 55H17.5V90H2.5Z M22.5 55H37.5V90H22.5Z M42.5 55H57.5V90H42.5Z M62.5 55H77.5V90H62.5Z M82.5 55H97.5V90H82.5Z M2.5 20H17.5V45H2.5Z M22.5 35H37.5V45H22.5Z M62.5 10H77.5V45H62.5Z M82.5 30H97.5V45H82.5Z"/><path fill="#d6342c" d="M0 48.5H100V51.5H0Z"/></svg><span>Levelfill</span></a>
   <h1>Stock token prices, live</h1>
-  <p class="lede">Every stock token bought or sold for USDG on Arcus, on Robinhood Chain, in the last day. Real trades read straight from the chain, updated every 30 seconds. <span id="m-when"></span></p>
+  <p class="lede">Every stock token bought or sold for USDG on Arcus, on Robinhood Chain, in the last day. Real trades read straight from the chain, updated every 30 seconds, and set against each stock&rsquo;s own price. <span id="m-when"></span></p>
+  <p class="m-market" id="m-market" aria-live="polite"></p>
 
   <section class="card glass check-card" aria-labelledby="h-check">
     <h2 id="h-check">Is this price fair?</h2>
-    <p>Got a quote? Compare it with what other people just paid for the same token, the same way, before you sign.</p>
+    <p>Got a quote? Compare it with the stock&rsquo;s own price right now, and with what other people just paid for the same token, before you sign.</p>
     <form id="pcheck" novalidate>
       <div class="pc-row">
         <label class="field">Token
@@ -56,11 +57,11 @@
     </div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Tokens traded in the last day">
       <table class="m-table">
-        <thead><tr><th scope="col">Token</th><th scope="col">Trades</th><th scope="col">Volume</th><th scope="col">Last buy</th><th scope="col">Last sell</th><th scope="col"><abbr title="When two or more people bought, or sold, the same token in the same minute: how far apart their prices were, as the middle case and the widest case.">Same-minute gap</abbr></th><th scope="col"><span class="sr">Check</span></th></tr></thead>
-        <tbody id="m-rows"><tr><td colspan="7">Loading the last day of trades…</td></tr></tbody>
+        <thead><tr><th scope="col">Token</th><th scope="col">Trades</th><th scope="col">Volume</th><th scope="col">Last buy</th><th scope="col">Last sell</th><th scope="col">Stock price (bid – ask)</th><th scope="col"><abbr title="Trades made while the stock market was open, set against the stock&rsquo;s own price that minute: buys against the ask, sells against the bid. The middle trade of the last 7 days.">Trades vs the stock</abbr></th><th scope="col"><abbr title="When two or more people bought, or sold, the same token in the same minute: how far apart their prices were, as the middle case and the widest case.">Same-minute gap</abbr></th><th scope="col"><span class="sr">Check</span></th></tr></thead>
+        <tbody id="m-rows"><tr><td colspan="9">Loading the last day of trades…</td></tr></tbody>
       </table>
     </div>
-    <p class="fine">Gaps include price moves within the minute, so not all of a gap is the dealer. A gap of 1.00% means one person paid 1% more than another for the same token in the same minute.</p>
+    <p class="fine">Stock prices are the bid and ask Robinhood publishes for each token, which include the token&rsquo;s dividend multiplier. A trade is only compared while the stock market is open (24 hours a day, 5 days a week), and against the price in the minute it happened. Gaps include price moves within the minute, so not all of a gap is the dealer. A gap of 1.00% means one person paid 1% more than another for the same token in the same minute.</p>
   </section>
 
   <section aria-labelledby="h-more">
