@@ -18,8 +18,9 @@
 <meta property="og:url" content="https://levelfill.xyz/">
 <meta property="og:site_name" content="Levelfill">
 <link rel="canonical" href="https://levelfill.xyz/">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Levelfill","url":"https://levelfill.xyz/","sameAs":["https://github.com/levelfill","https://www.npmjs.com/~levelfill"],"applicationCategory":"FinanceApplication","operatingSystem":"Any","description":"A contract for buying stock tokens where everyone who buys in the same minute ends at the same best price: whoever paid more gets the difference back from the seller's deposit. Also checks real Robinhood Chain trades against everyone else's in the same minute. Unaudited prototype: purchases use test tokens worth nothing.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Levelfill","url":"https://levelfill.xyz/","sameAs":["https://x.com/levelfillrh","https://github.com/levelfill","https://www.npmjs.com/~levelfill"],"applicationCategory":"FinanceApplication","operatingSystem":"Any","description":"A contract for buying stock tokens where everyone who buys in the same minute ends at the same best price: whoever paid more gets the difference back from the seller's deposit. Also checks real Robinhood Chain trades against everyone else's in the same minute. Unaudited prototype: purchases use test tokens worth nothing.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@levelfillrh">
 <meta name="twitter:title" content="Same minute, same best price">
 <meta name="twitter:description" content="When a cheaper price reaches the contract, everyone who bought that minute gets the difference back. Play-money demo, unaudited.">
 <meta name="twitter:image" content="https://levelfill.xyz/share.jpg">
@@ -52,7 +53,7 @@
       <h1 id="h1"><span><i>Same minute,</i></span> <span><i>same best</i></span> <span><i>price.</i></span></h1>
       <div class="pitch">
         <p>Buy a share on chain. If someone else in the same minute got it cheaper from the same seller, you get the difference back, paid by the contract from the seller&#8217;s deposit.</p>
-        <div class="act"><button class="pill" id="run" type="button"><span class="go-label">Level the prices</span><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v13M4.500 10.500 10 16l5.500-5.500" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><p class="fine">Play money, gaps <a href="#data">wider than real life</a>. <a href="#yours" id="to-yours">Check your real trades</a> or <a href="#buy" id="to-buy">buy with a wallet</a>.</p></div>
+        <div class="act"><button class="pill" id="run" type="button"><span class="go-label">Level the prices</span><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v13M4.500 10.500 10 16l5.500-5.500" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><p class="fine">Play money, gaps <a href="#data">wider than real life</a>. <a href="#yours" id="to-yours">Check your real trades</a> or <a href="#buy" id="to-buy">buy with a wallet</a>. <a href="#token">$LEVEL contract address</a>.</p></div>
       </div>
       <div class="controls">
         <div class="said"><p class="status" id="status" role="status">Five buyers, five prices, all in the same minute.</p><a id="see" href="#receipt" hidden>See the receipt</a></div>
@@ -68,6 +69,14 @@
       <div class="hang" data-hang="five" data-ray="0.7" data-veil-small="0.95"></div>
       <div class="tubes" role="group" aria-label="What the dealer asks from each buyer, per NVDA share. Lower is cheaper. Drag a weight to change it."></div>
     </div>
+  </section>
+
+  <section class="token" id="token" aria-labelledby="h-token">
+    <h2 id="h-token">The $LEVEL token</h2>
+    <p class="lede">This is the official contract address, on Robinhood Chain. Match every character before you buy; capital or small letters make no difference.</p>
+    <div class="ca"><code id="ca">0xF33c4BBf660d09F04A1B0831EE2aa4B222BAECEc</code><button class="pill small" id="ca-copy" type="button">Copy address</button></div>
+    <p class="fine"><a href="https://robinhoodchain.blockscout.com/token/0xF33c4BBf660d09F04A1B0831EE2aa4B222BAECEc" rel="noopener" target="_blank">See it on the explorer</a> · <a href="https://robinhoodchain.blockscout.com/tx/0x8d429aafa9caf3905dca614f6aeeb2baeb65413936ac689f71b9d16703006a2d" rel="noopener" target="_blank">Launch transaction</a></p>
+    <p class="fine">$LEVEL is a real token, unlike the play money in the demos here. Every tool on this site is free and works without it. It is not part of the refund contract, and its price can fall to zero.</p>
   </section>
 
   <section class="scene receipt" id="receipt" aria-labelledby="h-receipt">
@@ -220,7 +229,8 @@
     <a class="pill" href="#main">Set up another minute</a>
     <p class="fine">Levelfill is an unaudited prototype, not an offer to trade and not financial advice. Not affiliated with NVIDIA, Robinhood, Chainlink or Arcus.</p>
     <p class="fine"><a href="/how">How it works, in plain words</a>. Found a problem? <a href="/report">Report it privately</a>.</p>
-    <p class="fine foot-social">Follow Levelfill: <a href="https://github.com/levelfill/levelfill" rel="me noopener" target="_blank">GitHub</a> · <a href="https://www.npmjs.com/package/levelfill" rel="noopener" target="_blank">npm</a></p>
+    <p class="fine foot-ca">$LEVEL contract: <a href="/#token">0xF33c4BBf660d09F04A1B0831EE2aa4B222BAECEc</a></p>
+  <p class="fine foot-social">Follow Levelfill: <a href="https://x.com/levelfillrh" rel="me noopener" target="_blank">X @levelfillrh</a> · <a href="https://github.com/levelfill/levelfill" rel="me noopener" target="_blank">GitHub</a> · <a href="https://www.npmjs.com/package/levelfill" rel="noopener" target="_blank">npm</a></p>
     <p class="fine" id="foot-chain"></p>
   </div>
 </footer>

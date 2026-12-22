@@ -238,7 +238,7 @@ $("forget").addEventListener("click", () => { try { localStorage.removeItem("lev
 $("w-out").classList.add("idle");
 // Sharing a result: the post names no address; the copied link carries it after "#", which browsers never send to a server.
 function showShare(address, line) {
-  $("w-x").href = `https://x.com/intent/post?text=${encodeURIComponent(`${line} Check yours:`)}&url=${encodeURIComponent(`${location.origin}/#yours`)}`;
+  $("w-x").href = `https://x.com/intent/post?text=${encodeURIComponent(`${line} Check yours:`)}&url=${encodeURIComponent(`${location.origin}/#yours`)}&via=levelfillrh`;
   $("w-copy").dataset.link = `${location.origin}/#w=${address}`; $("w-copy").textContent = "Copy a link to this check"; $("w-csv").dataset.address = address; $("w-csv").textContent = "Download every trade (CSV)"; $("w-share").hidden = false;
 }
 $("w-copy").addEventListener("click", async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "Link copied"; track("wallet_copy"); } catch { b.textContent = "Copy failed: select the address above instead"; } }); // currentTarget is gone after an await
@@ -339,3 +339,4 @@ try {
   if (shared) { receipt(r); set(d, /^[1-5]$/.test(q.get("q")) ? q.get("q") : "1", q.get("u") === "1"); showAsked(); await raise(); await runNow(); }
   else { set(r.buyers.map((b) => b.depth), String(r.shares), r.unused); receipt(r); $("receipt-why").prepend("From an example minute. "); showAsked(); setStatus("Five buyers, five prices, all in the same minute. Drag any weight, or level them now."); raise(); }
 } catch (e) { setStatus(e.message); $("h-receipt").textContent = "The test chain is not answering"; $("receipt-why").textContent = "Start it again and reload this page."; }
+$("ca-copy").addEventListener("click", async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText($("ca").textContent); b.textContent = "Address copied"; } catch { getSelection().selectAllChildren($("ca")); b.textContent = "Selected, press Ctrl+C"; } setTimeout(() => { b.textContent = "Copy address"; }, 2500); });

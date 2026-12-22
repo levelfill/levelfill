@@ -161,3 +161,7 @@ html:not(.gl) .tube .tag::after { content: ""; position: absolute; left: 50%; to
 @media (max-width: 600px) { .tube .price { font-size: 15px; letter-spacing: -.02em; } .tube .who { font-size: 12px; } }
 
 .m-market { color: var(--text); max-width: 60ch; margin-top: 10px; font-size: 15px; } .m-table .warn { color: var(--red, #b3261e); font-weight: 600; }
+/* the token: one address, easy to read and copy */
+.token { padding: 110px var(--pad); display: grid; gap: 18px; justify-items: start; } .token .lede { max-width: 56ch; } .token .fine { max-width: 72ch; } .token .fine a:hover { color: var(--gold); }
+.ca { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; max-width: 100%; padding: 16px 16px 16px 24px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; } .ca code { font: 600 clamp(16px, 1.7vw, 25px)/1.4 var(--body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; } .ca .pill { min-width: 172px; } .foot-ca { overflow-wrap: anywhere; }
+@media (max-width: 900px) { .token { padding: 70px 20px; } .ca { padding: 18px; } .ca .pill { flex: 1 1 100%; } }
